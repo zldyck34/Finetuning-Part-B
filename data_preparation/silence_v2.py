@@ -79,6 +79,81 @@ def gap_kind(prev_token: str) -> str:
     return "mid"
 
 
+def _frames_in(seconds: float) -> int:
+    return math.floor(seconds / FRAME_S + 1e-9)
+
+
+def _frames_needed(dl: Sequence[float], starts: Sequence[float]) -> list[int]:
+    """Frames of silence that must come before each token so that it meets its deadline."""
+    need, run = [], 0
+    for deadline, start in zip(dl, starts):
+        late_by = deadline - start
+        run = max(run, math.ceil(late_by / FRAME_S - 1e-9) if late_by > 0 else 0)
+        need.append(run)
+    return need
+
+
+@dataclass
+class PauseRooms:
+    """Frames of silence each pause can still take; index j is the pause before token j."""
+    natural: list[int]     # at a sentence end or comma, up to its normal cap
+    mid_phrase: list[int]  # inside a phrase, up to its normal cap
+    sent_hold: list[int]   # extra long hold at a sentence end
+    punct_hold: list[int]  # extra long hold at a comma
+
+
+def _pause_rooms(tokens: Sequence[str], starts: Sequence[float], ends: Sequence[float], pol: Policy) -> PauseRooms:
+    cap = {"mid": pol.cap_mid_s, "punct": pol.cap_punct_s, "sent": pol.cap_sent_s}
+    m = len(tokens)
+    rooms = PauseRooms([0] * m, [0] * m, [0] * m, [0] * m)
+    for j in range(1, m):
+        pause_s = max(0.0, starts[j] - ends[j - 1])
+        if pause_s < pol.gap_min_s:
+            continue
+        kind = gap_kind(tokens[j - 1])
+        normal = rooms.mid_phrase if kind == "mid" else rooms.natural
+        normal[j] = max(0, _frames_in(cap[kind] - pause_s))
+        if kind == "sent":
+            rooms.sent_hold[j] = _frames_in(pol.sent_hold_s)
+        elif kind == "punct":
+            rooms.punct_hold[j] = _frames_in(pol.punct_hold_s)
+    return rooms
+
+
+def _fill_pauses(deficit: int, j: int, room: list[int], fill: list[int]) -> int:
+    """Put silence into the pauses before token j, latest first. Returns the frames still missing."""
+    for g in range(j, 0, -1):
+        if deficit <= 0:
+            break
+        if room[g] > 0:
+            add = min(deficit, room[g])
+            fill[g] += add
+            room[g] -= add
+            deficit -= add
+    return deficit
+
+
+def _place_silence(need: Sequence[int], rooms: PauseRooms, pol: Policy) -> tuple[int, list[int]]:
+    """Silence before the first token, and extra silence in each pause (frames)."""
+    head, fill, have = 0, [0] * len(need), 0
+    budget = _frames_in(pol.head_budget_s)
+    for j, wanted in enumerate(need):
+        deficit = wanted - have
+        if deficit <= 0:
+            continue
+        deficit = _fill_pauses(deficit, j, rooms.natural, fill)
+        deficit = _fill_pauses(deficit, j, rooms.mid_phrase, fill)
+        if deficit > 0 and head < budget:     # a normal-length start before any long hold
+            add = min(deficit, budget - head)
+            head += add
+            deficit -= add
+        deficit = _fill_pauses(deficit, j, rooms.sent_hold, fill)
+        deficit = _fill_pauses(deficit, j, rooms.punct_hold, fill)
+        head += deficit
+        have = wanted
+    return head, fill
+
+
 def build_plan(tokens: Sequence[str], starts: Sequence[float], ends: Sequence[float],
                links: Sequence[Sequence[int]], hi_ends: Sequence[float], hi_clip_s: float,
                en_audio_s: float, pol: Policy) -> dict:
@@ -96,67 +171,8 @@ def build_plan(tokens: Sequence[str], starts: Sequence[float], ends: Sequence[fl
         if hi_clip_s > limit:
             hi_clip_s = source_end = limit
     dl = deadlines(tokens, links, hi_ends, pol.lookahead, pol.margin_s)
-    need, run = [], 0
-    for j in range(m):
-        d = dl[j] - starts[j]
-        run = max(run, math.ceil(d / FRAME_S - 1e-9) if d > 0 else 0)
-        need.append(run)
-
-    cap = {"mid": pol.cap_mid_s, "punct": pol.cap_punct_s, "sent": pol.cap_sent_s}
-    natural = [0.0] * m
-    kind = ["head"] + [gap_kind(tokens[j - 1]) for j in range(1, m)]
-    usable = [False] * m
-    room = [0] * m
-    for j in range(1, m):
-        natural[j] = max(0.0, starts[j] - ends[j - 1])
-        usable[j] = natural[j] >= pol.gap_min_s
-        room[j] = max(0, math.floor((cap[kind[j]] - natural[j]) / FRAME_S + 1e-9)) if usable[j] else 0
-    hold_room = [math.floor(pol.sent_hold_s / FRAME_S + 1e-9) if (usable[j] and kind[j] == "sent") else 0
-                 for j in range(m)]
-    punct_hold = [math.floor(pol.punct_hold_s / FRAME_S + 1e-9) if (usable[j] and kind[j] == "punct") else 0
-                  for j in range(m)]
-    fill = [0] * m
-    head = 0
-    have = 0
-    for j in range(m):
-        deficit = need[j] - have
-        if deficit <= 0:
-            continue
-        for tier in (("sent", "punct"), ("mid",)):          # natural pause spots first, latest first
-            for g in range(j, 0, -1):
-                if deficit <= 0:
-                    break
-                if kind[g] in tier and room[g] > 0:
-                    add = min(deficit, room[g])
-                    fill[g] += add
-                    room[g] -= add
-                    deficit -= add
-        budget = math.floor(pol.head_budget_s / FRAME_S + 1e-9)
-        if deficit > 0 and head < budget:                    # start budget: a normal-length start first
-            add = min(deficit, budget - head)
-            head += add
-            deficit -= add
-        if deficit > 0:                                      # optional longer hold at a sentence end
-            for g in range(j, 0, -1):
-                if deficit <= 0:
-                    break
-                if hold_room[g] > 0:
-                    add = min(deficit, hold_room[g])
-                    fill[g] += add
-                    hold_room[g] -= add
-                    deficit -= add
-        if deficit > 0:                                      # then a longer hold at a clause (comma)
-            for g in range(j, 0, -1):
-                if deficit <= 0:
-                    break
-                if punct_hold[g] > 0:
-                    add = min(deficit, punct_hold[g])
-                    fill[g] += add
-                    punct_hold[g] -= add
-                    deficit -= add
-        if deficit > 0:
-            head += deficit
-        have = need[j]
+    need = _frames_needed(dl, starts)
+    head, fill = _place_silence(need, _pause_rooms(tokens, starts, ends, pol), pol)
     if head * FRAME_S > pol.max_head_s:
         return {"status": "drop_long_head", "head_s": round(head * FRAME_S, 3)}
 

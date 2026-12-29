@@ -149,24 +149,7 @@ def align_sentencepiece_words(
             f"({len(lexical_ranges)} != {len(spans)})"
         )
 
-    normalized_spans: list[tuple[float, float, str]] = []
-    previous_start = -math.inf
-    for index, (span, lexical) in enumerate(zip(spans, lexical_ranges)):
-        start = _finite_nonnegative(span.start, f"word_spans[{index}].start")
-        end = _finite_nonnegative(span.end, f"word_spans[{index}].end")
-        if end <= start:
-            raise TextAlignmentError(f"word_spans[{index}] must have end > start")
-        if start < previous_start:
-            raise TextAlignmentError("word_spans must be ordered by nondecreasing start")
-        previous_start = start
-        lexical_text = lexical[2]
-        if span.text is not None and _normalise_word_match(span.text) != _normalise_word_match(lexical_text):
-            raise TextAlignmentError(
-                f"word_spans[{index}].text {span.text!r} does not match "
-                f"target_text word {lexical_text!r}"
-            )
-        normalized_spans.append((start, end, lexical_text))
-
+    normalized_spans = _check_word_spans(spans, lexical_ranges)
     proto = _encode_immutable_proto(tokenizer, target_text)
     proto_pieces = tuple(getattr(proto, "pieces", ()))
     if not proto_pieces:
@@ -198,40 +181,7 @@ def align_sentencepiece_words(
                 f"SentencePiece piece {piece_index} offset is not a UTF-8 character boundary"
             ) from exc
 
-        overlapping_words = [
-            index
-            for index, (word_begin, word_end, _) in enumerate(lexical_ranges)
-            if max(char_begin, word_begin) < min(char_end, word_end)
-        ]
-        if len(overlapping_words) > 1:
-            raise TextAlignmentError(
-                f"SentencePiece piece {piece_index} crosses timed word boundaries"
-            )
-        if overlapping_words:
-            word_index = overlapping_words[0]
-        else:
-            # Whitespace-only pieces are assigned to the next word. Trailing
-            # whitespace has no timed word and is rejected rather than dropped.
-            next_words = [
-                index
-                for index, (word_begin, _, _) in enumerate(lexical_ranges)
-                if word_begin >= char_end
-            ]
-            if next_words:
-                word_index = next_words[0]
-            else:
-                # A trailing punctuation-only token still belongs to the
-                # previous timed word; it has no independent acoustic span.
-                previous_words = [
-                    index
-                    for index, (_, word_end, _) in enumerate(lexical_ranges)
-                    if word_end <= char_begin
-                ]
-                if not previous_words:
-                    raise TextAlignmentError(
-                        f"SentencePiece piece {piece_index} has no timed word overlap"
-                    )
-                word_index = previous_words[-1]
+        word_index = _word_of_piece(piece_index, char_begin, char_end, lexical_ranges)
         assigned[word_index].append(token_id)
         piece_word_ids.append(word_index)
 
@@ -239,16 +189,87 @@ def align_sentencepiece_words(
         missing = [index for index, pieces in enumerate(assigned) if not pieces]
         raise TextAlignmentError(f"timed word(s) have no SentencePiece IDs: {missing}")
 
-    slots = [config.pad_token_id] * num_frames
-    aligned_words: list[AlignedWord] = []
     if config.collision_policy == "frame_placement":
         return _align_with_frame_placement(
             spans, lexical_ranges, assigned, normalized_spans, piece_word_ids,
             num_frames, config,
         )
-    for word_index, (span, lexical, piece_ids) in enumerate(
-        zip(spans, lexical_ranges, assigned)
-    ):
+    return _align_at_timestamps(assigned, normalized_spans, piece_word_ids, num_frames, config)
+
+
+def _check_word_spans(
+    spans: Sequence[WordSpan], lexical_ranges: Sequence[tuple[int, int, str]]
+) -> list[tuple[float, float, str]]:
+    """Return (start, end, word) per span, or raise if times or words do not match the text."""
+    normalized_spans: list[tuple[float, float, str]] = []
+    previous_start = -math.inf
+    for index, (span, lexical) in enumerate(zip(spans, lexical_ranges)):
+        start = _finite_nonnegative(span.start, f"word_spans[{index}].start")
+        end = _finite_nonnegative(span.end, f"word_spans[{index}].end")
+        if end <= start:
+            raise TextAlignmentError(f"word_spans[{index}] must have end > start")
+        if start < previous_start:
+            raise TextAlignmentError("word_spans must be ordered by nondecreasing start")
+        previous_start = start
+        lexical_text = lexical[2]
+        if span.text is not None and _normalise_word_match(span.text) != _normalise_word_match(lexical_text):
+            raise TextAlignmentError(
+                f"word_spans[{index}].text {span.text!r} does not match "
+                f"target_text word {lexical_text!r}"
+            )
+        normalized_spans.append((start, end, lexical_text))
+    return normalized_spans
+
+
+def _word_of_piece(
+    piece_index: int, char_begin: int, char_end: int, lexical_ranges: Sequence[tuple[int, int, str]]
+) -> int:
+    """Index of the timed word that a SentencePiece piece belongs to."""
+    overlapping_words = [
+        index
+        for index, (word_begin, word_end, _) in enumerate(lexical_ranges)
+        if max(char_begin, word_begin) < min(char_end, word_end)
+    ]
+    if len(overlapping_words) > 1:
+        raise TextAlignmentError(
+            f"SentencePiece piece {piece_index} crosses timed word boundaries"
+        )
+    if overlapping_words:
+        return overlapping_words[0]
+    # Whitespace-only pieces are assigned to the next word. Trailing
+    # whitespace has no timed word and is rejected rather than dropped.
+    next_words = [
+        index
+        for index, (word_begin, _, _) in enumerate(lexical_ranges)
+        if word_begin >= char_end
+    ]
+    if next_words:
+        return next_words[0]
+    # A trailing punctuation-only token still belongs to the
+    # previous timed word; it has no independent acoustic span.
+    previous_words = [
+        index
+        for index, (_, word_end, _) in enumerate(lexical_ranges)
+        if word_end <= char_begin
+    ]
+    if not previous_words:
+        raise TextAlignmentError(
+            f"SentencePiece piece {piece_index} has no timed word overlap"
+        )
+    return previous_words[-1]
+
+
+def _align_at_timestamps(
+    assigned: Sequence[list[int]],
+    normalized_spans: Sequence[tuple[float, float, str]],
+    piece_word_ids: Sequence[int],
+    num_frames: int,
+    config: TextAlignmentConfig,
+) -> TextAlignment:
+    """Write each word's pieces from the frame where the word starts."""
+    slots = [config.pad_token_id] * num_frames
+    aligned_words: list[AlignedWord] = []
+    for word_index, piece_ids in enumerate(assigned):
         start, end, text = normalized_spans[word_index]
         frame_start = timestamp_to_frame(
             start, frame_rate=config.frame_rate, rounding=config.rounding

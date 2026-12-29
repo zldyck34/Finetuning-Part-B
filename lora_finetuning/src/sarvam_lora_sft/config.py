@@ -89,8 +89,29 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
     if "hub" in config and not isinstance(config["hub"], dict):
         raise ConfigError("hub must be a mapping with repo_id and adapter_directory")
     _reject_inert_options(config)
+    _check_lora(config["lora"])
+    _check_audio_format(config["data"])
+    _check_training(config["training"])
+    _check_loss_shape(config["loss"])
+    _check_min_lr_ratio(config["training"])
+    _check_oversample(config["data"])
+    _check_group_targets(config["data"])
+    _check_augmentation(config["data"])
+    _check_validation(config)
+    _check_critical_weighting(config["loss"])
+    _check_content_kl(config["loss"])
+    _check_evaluation(config)
+    _check_checkpoint(config["checkpoint"])
+    _check_wandb(config)
 
-    lora = config["lora"]
+
+def _reject_unknown_options(section: dict[str, Any], allowed: set[str], name: str) -> None:
+    unsupported = sorted(set(section) - allowed)
+    if unsupported:
+        raise ConfigError(f"Unsupported {name} option(s): " + ", ".join(unsupported))
+
+
+def _check_lora(lora: dict[str, Any]) -> None:
     if lora.get("enabled") is not True:
         raise ConfigError("This first pipeline requires lora.enabled: true")
     if lora.get("scope") != "all_supported_lm_linear":
@@ -107,7 +128,8 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
     ):
         raise ConfigError("lora.scaling must be positive")
 
-    data = config["data"]
+
+def _check_audio_format(data: dict[str, Any]) -> None:
     if int(data.get("sample_rate", 0)) != 24000:
         raise ConfigError("This pipeline expects 24 kHz audio; do not silently resample")
     if float(data.get("frame_rate", 0)) != 12.5:
@@ -115,7 +137,8 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
     if int(data.get("frame_samples", 0)) != 1920:
         raise ConfigError("At 24 kHz and 12.5 Hz, each model frame is 1920 samples")
 
-    training = config["training"]
+
+def _check_training(training: dict[str, Any]) -> None:
     for name in ("micro_batch_size", "gradient_accumulation_steps", "max_steps"):
         value = training.get(name, 0)
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
@@ -156,7 +179,8 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
     ):
         raise ConfigError("training.adam_betas must be two numbers in [0, 1)")
 
-    loss = config["loss"]
+
+def _check_loss_shape(loss: dict[str, Any]) -> None:
     padding_ids = loss.get("text_padding_ids", [3])
     if (
         not isinstance(padding_ids, list)
@@ -169,6 +193,9 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
         not isinstance(codebook_weights, list) or len(codebook_weights) != 16
     ):
         raise ConfigError("loss.codebook_weights must be null or a list of 16 numbers")
+
+
+def _check_min_lr_ratio(training: dict[str, Any]) -> None:
     min_lr_ratio = training.get("min_lr_ratio", 0.0)
     if (
         isinstance(min_lr_ratio, bool)
@@ -177,10 +204,12 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
     ):
         raise ConfigError("training.min_lr_ratio must be between 0 and 1")
 
+
+def _check_oversample(data: dict[str, Any]) -> None:
     oversample_section = data.get("oversample") or {}
-    unsupported = sorted(set(oversample_section) - {"enabled", "split_manifest", "rules"})
-    if unsupported:
-        raise ConfigError("Unsupported data.oversample option(s): " + ", ".join(unsupported))
+    _reject_unknown_options(oversample_section, {
+        "enabled", "split_manifest", "rules",
+    }, "data.oversample")
     try:
         from .oversample import validate_oversample
 
@@ -188,17 +217,21 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
     except ValueError as exc:
         raise ConfigError(str(exc)) from exc
 
-    group_section = data.get("group_targets") or {}
-    unsupported = sorted(set(group_section) - {"enabled"})
-    if unsupported:
-        raise ConfigError("Unsupported data.group_targets option(s): " + ", ".join(unsupported))
 
+def _check_group_targets(data: dict[str, Any]) -> None:
+    group_section = data.get("group_targets") or {}
+    _reject_unknown_options(group_section, {
+        "enabled",
+    }, "data.group_targets")
+
+
+def _check_augmentation(data: dict[str, Any]) -> None:
     augmentation = data.get("augmentation") or {}
     if not isinstance(augmentation, dict):
         raise ConfigError("data.augmentation must be a mapping")
-    unsupported = sorted(set(augmentation) - {"enabled", "variants", "seed"})
-    if unsupported:
-        raise ConfigError("Unsupported data.augmentation option(s): " + ", ".join(unsupported))
+    _reject_unknown_options(augmentation, {
+        "enabled", "variants", "seed",
+    }, "data.augmentation")
     if augmentation.get("enabled"):
         variants = augmentation.get("variants")
         if isinstance(variants, bool) or not isinstance(variants, int) or variants <= 0:
@@ -206,16 +239,15 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
                 "data.augmentation.variants must be a positive integer when augmentation is enabled"
             )
 
+
+def _check_validation(config: dict[str, Any]) -> None:
     validation = config.get("validation") or {}
     if not isinstance(validation, dict):
         raise ConfigError("validation must be a mapping")
-    unsupported = sorted(
-        set(validation)
-        - {"enabled", "holdout_pairs", "manifest", "part_a_manifest", "every_steps", "max_pairs",
-           "at_start"}
-    )
-    if unsupported:
-        raise ConfigError("Unsupported validation option(s): " + ", ".join(unsupported))
+    _reject_unknown_options(validation, {
+        "enabled", "holdout_pairs", "manifest", "part_a_manifest", "every_steps",
+        "max_pairs", "at_start",
+    }, "validation")
     for name in ("holdout_pairs", "every_steps", "max_pairs"):
         value = validation.get(name)
         if value is not None and (
@@ -227,25 +259,26 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
     ):
         raise ConfigError("validation needs holdout_pairs > 0 or a manifest when enabled")
 
-    critical = config["loss"].get("critical_token_weighting") or {}
-    unsupported = sorted(
-        set(critical) - {"enabled", "w_max", "beta_number", "beta_critical", "beta_entity", "entity_tags_file"}
-    )
-    if unsupported:
-        raise ConfigError(
-            "Unsupported loss.critical_token_weighting option(s): " + ", ".join(unsupported)
-        )
+
+def _check_critical_weighting(loss: dict[str, Any]) -> None:
+    critical = loss.get("critical_token_weighting") or {}
+    _reject_unknown_options(critical, {
+        "enabled", "w_max", "beta_number", "beta_critical", "beta_entity",
+        "entity_tags_file",
+    }, "loss.critical_token_weighting")
     try:
         from .critical_tokens import weighting_from_config
 
-        weighting_from_config(config["loss"])
+        weighting_from_config(loss)
     except (TypeError, ValueError) as exc:
         raise ConfigError(str(exc)) from exc
 
-    content_kl = config["loss"].get("content_kl") or {}
-    unsupported = sorted(set(content_kl) - {"enabled", "weight", "temperature"})
-    if unsupported:
-        raise ConfigError("Unsupported loss.content_kl option(s): " + ", ".join(unsupported))
+
+def _check_content_kl(loss: dict[str, Any]) -> None:
+    content_kl = loss.get("content_kl") or {}
+    _reject_unknown_options(content_kl, {
+        "enabled", "weight", "temperature",
+    }, "loss.content_kl")
     if content_kl.get("enabled"):
         for key, low_ok in (("weight", True), ("temperature", False)):
             value = content_kl.get(key, 1.0 if key == "temperature" else 0.0)
@@ -253,36 +286,35 @@ def _validate_stable_invariants(config: dict[str, Any]) -> None:
                     or value < 0 or (not low_ok and value == 0):
                 raise ConfigError(f"loss.content_kl.{key} must be a finite number ({'>= 0' if low_ok else '> 0'})")
 
+
+def _check_evaluation(config: dict[str, Any]) -> None:
     evaluation = config.get("evaluation") or {}
     if not isinstance(evaluation, dict):
         raise ConfigError("evaluation must be a mapping")
-    unsupported = sorted(
-        set(evaluation)
-        - {
-            "after_training", "checkpoint", "eval_dir", "python", "out_root", "cache_dir",
-            "models_dir", "dataset_repo", "dataset_revision", "manifest", "n_records",
-            "gpu_profile", "extra_args", "test_ids",
-        }
-    )
-    if unsupported:
-        raise ConfigError("Unsupported evaluation option(s): " + ", ".join(unsupported))
+    _reject_unknown_options(evaluation, {
+        "after_training", "checkpoint", "eval_dir", "python", "out_root", "cache_dir",
+        "models_dir", "dataset_repo", "dataset_revision", "manifest", "n_records",
+        "gpu_profile", "extra_args", "test_ids",
+    }, "evaluation")
     if evaluation.get("gpu_profile", "large") not in ("auto", "small", "large"):
         raise ConfigError("evaluation.gpu_profile must be auto, small or large")
 
-    keep_last = config["checkpoint"].get("keep_last")
+
+def _check_checkpoint(checkpoint: dict[str, Any]) -> None:
+    keep_last = checkpoint.get("keep_last")
     if keep_last is not None and (
         isinstance(keep_last, bool) or not isinstance(keep_last, int) or keep_last < 1
     ):
         raise ConfigError("checkpoint.keep_last must be a positive integer or null")
 
+
+def _check_wandb(config: dict[str, Any]) -> None:
     wandb = config.get("wandb") or {}
     if not isinstance(wandb, dict):
         raise ConfigError("wandb must be a mapping")
-    unsupported = sorted(
-        set(wandb) - {"enabled", "project", "entity", "run_name", "mode", "tags", "group"}
-    )
-    if unsupported:
-        raise ConfigError("Unsupported wandb option(s): " + ", ".join(unsupported))
+    _reject_unknown_options(wandb, {
+        "enabled", "project", "entity", "run_name", "mode", "tags", "group",
+    }, "wandb")
     if wandb.get("mode", "online") not in ("online", "offline", "disabled"):
         raise ConfigError("wandb.mode must be online, offline or disabled")
 
