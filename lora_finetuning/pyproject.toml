@@ -33,13 +33,14 @@ dev = ["pytest==8.3.5"]
 sarvam-lora = "sarvam_lora_sft.cli:main"
 sarvam-lora-select-pairs = "sarvam_lora_sft.pair_selection_cli:main"
 sarvam-lora-stage-audio = "sarvam_lora_sft.stage_audio:main"
-sarvam-lora-build-pairs = "sarvam_lora_sft.causal_pairs:main"
+sarvam-lora-build-pairs = "sarvam_lora_sft.build_pairs:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src", ".."]
 
 [tool.uv]
 python-preference = "only-managed"

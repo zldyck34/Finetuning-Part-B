@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from sarvam_lora_sft.augment import (
+from data_preparation.augment import (
     DEFAULT_AUGMENT_CONFIG,
     AudioTransforms,
     DynamicAugmenter,

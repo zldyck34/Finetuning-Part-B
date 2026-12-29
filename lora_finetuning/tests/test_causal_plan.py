@@ -9,8 +9,8 @@ import pytest
 import soundfile as sf
 import torch
 
-from sarvam_lora_sft.causal_offset import apply_plan, shift_words
-from sarvam_lora_sft.causal_pairs import BULBUL_SETTINGS, build_pair_manifest, token_timings
+from data_preparation.causal_offset import apply_plan, shift_words
+from data_preparation.causal_pairs import BULBUL_SETTINGS, build_pair_manifest, token_timings
 from sarvam_lora_sft.data import load_target_waveform
 from sarvam_lora_sft.frame_placement import plan_placement
 from sarvam_lora_sft.manifest import PairRecord, plan_added_seconds

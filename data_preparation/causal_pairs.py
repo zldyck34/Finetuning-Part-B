@@ -33,32 +33,35 @@ Augmentation & Silence Configuration (v2):
 
 from __future__ import annotations
 
-import sys
 import hashlib
 import json
 from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-for _root in Path(__file__).resolve().parents:
-    if (_root / "training_pair_construction").is_dir():
-        sys.path.insert(0, str(_root))
-        break
-from training_pair_construction import (
-    FRAME_S,
-    token_spans,
-    DEFAULT_AUGMENT_CONFIG,
-    augment_config_sha256,
-    SILENCE_POLICIES,
-    BULBUL_SETTINGS,
-    PLAN_POLICY,
-    AUGMENT_CONFIG,
-    AUGMENT_CONFIG_SHA256,
-    SILENCE_POLICY_V2,
-    SILENCE_POLICY_NAME,
-)
+from .causal_offset import FRAME_S, token_spans
+from .augment import DEFAULT_AUGMENT_CONFIG, augment_config_sha256
+from .silence_v2 import POLICIES as SILENCE_POLICIES
 
+# Bulbul settings used to synthesise every English target (team spec).
+BULBUL_SETTINGS = {
+    "model": "bulbul:v3",
+    "voice": "shubh",
+    "language_code": "en-IN",
+    "speech_sample_rate": 24_000,
+    "pace": 1.0,
+    "temperature": 0.7,
+}
+PLAN_POLICY = {"mode": "splice", "lookahead": 1, "margin": 0.24}
 MIN_INTERPOLATED_WIDTH_S = 0.01
+
+# v2 Augmentation config (Hindi source only; English target never augmented)
+AUGMENT_CONFIG = DEFAULT_AUGMENT_CONFIG
+AUGMENT_CONFIG_SHA256 = augment_config_sha256(DEFAULT_AUGMENT_CONFIG)
+
+# v2 Silence policy (v2: tight_budget4_sent3_comma3_src1)
+SILENCE_POLICY_V2 = SILENCE_POLICIES["v2"]
+SILENCE_POLICY_NAME = "v2"
 
 
 def _jsonl(path: str | Path) -> Iterable[dict[str, Any]]:

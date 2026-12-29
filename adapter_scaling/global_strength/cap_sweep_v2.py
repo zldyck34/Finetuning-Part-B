@@ -35,7 +35,8 @@ except ImportError as exc:  # pragma: no cover - cluster analysis helper
         "cap_sweep_v2.py needs build_plans_v2.py from the cluster workspace; "
         "that helper (and the sarvam_v1_data inputs it reads) is not part of this submission."
     ) from exc
-from sarvam_lora_sft.silence_v2 import POLICIES, build_plan, unshift_tokens  # noqa: E402
+import sarvam_lora_sft  # noqa: E402,F401  (puts data_preparation on the path)
+from data_preparation.silence_v2 import POLICIES, build_plan, unshift_tokens  # noqa: E402
 
 hi, links, split, pairs = load()
 dur = {}

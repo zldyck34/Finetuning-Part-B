@@ -1,7 +1,7 @@
 import numpy as np
 
-from sarvam_lora_sft.causal_offset import apply_plan, shift_words
-from sarvam_lora_sft.silence_v2 import (
+from data_preparation.causal_offset import apply_plan, shift_words
+from data_preparation.silence_v2 import (
     FRAME_S, POLICIES, Policy, build_plan, deadlines, gap_kind, unshift_tokens,
 )
 
@@ -111,7 +111,7 @@ def test_head_budget_fills_start_before_holds_and_stays_causal():
 
 
 # ---- v2 data-prep tweaks (2026-12-01) ----
-from sarvam_lora_sft.silence_v2 import merge_punct_tokens  # noqa: E402
+from data_preparation.silence_v2 import merge_punct_tokens  # noqa: E402
 
 
 def test_merge_punct_tokens_closing_opening_and_links():

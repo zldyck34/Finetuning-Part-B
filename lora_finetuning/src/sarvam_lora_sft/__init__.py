@@ -1,4 +1,10 @@
-"""Configurable, local-only training-pair manifest validation."""
+"""LoRA fine-tuning of the Hindi to English speech model."""
+
+import sys
+from pathlib import Path
+
+# data_preparation/ sits next to lora_finetuning/ in the repo and is not installed as a package.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from .audio_validation import AudioValidationConfig, AudioValidationResult, inspect_audio
 from .manifest import (

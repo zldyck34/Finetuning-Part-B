@@ -3,7 +3,7 @@ import json
 import pytest
 
 from sarvam_lora_sft import oversample
-from sarvam_lora_sft.augment_cache import AugmentationSettings, choose_variant
+from data_preparation.augment_cache import AugmentationSettings, choose_variant
 
 ROWS = {
     "a": {"id": "a", "eval_stream": "real", "duration": 12.0, "challenge_tags": {"is_challenge_numbers": True}},

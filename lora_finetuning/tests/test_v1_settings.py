@@ -9,7 +9,7 @@ import torch.nn.functional as F
 
 from test_trainer import _fixture
 
-from sarvam_lora_sft.augment import DEFAULT_AUGMENT_CONFIG
+from data_preparation.augment import DEFAULT_AUGMENT_CONFIG
 from sarvam_lora_sft.config import apply_cli_overrides
 from sarvam_lora_sft.losses import compute_training_loss
 from sarvam_lora_sft.trainer import _loss_kwargs, _make_optimizer_and_scheduler

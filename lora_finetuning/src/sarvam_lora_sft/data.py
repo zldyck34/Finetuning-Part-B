@@ -229,13 +229,7 @@ def load_target_waveform(pair: Any, sample_rate: int = 24_000) -> Tensor:
     causal plan (apply_plan) when present. Silence is inserted in the waveform,
     never in the Mimi token domain.
     """
-    import sys
-    from pathlib import Path
-    for _root in Path(__file__).resolve().parents:
-        if (_root / "training_pair_construction").is_dir():
-            sys.path.insert(0, str(_root))
-            break
-    from training_pair_construction import apply_plan
+    from data_preparation import apply_plan
 
     waveform = load_mono_float32_wav(pair.target_audio, sample_rate=sample_rate)
     plan = getattr(pair, "target_plan", None)
