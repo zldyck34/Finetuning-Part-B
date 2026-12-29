@@ -1,8 +1,10 @@
-# Hindi to English speech translation: training (Part B)
+# Fine-tuning, Part B: Hindi to English speech translation
 
 Training code for a model that listens to Hindi and speaks English while the speaker is still talking. **Team 2259** built it for the Sarvam AI problem statement at Inter IIT Tech Meet 15.0 (Top 10).
 
 This is a cleaned copy of the team's final submission, kept by Naman Goyal, a member of the team. The code is the work of the whole team, not of one person.
+
+**Naman's part:** the dataset, the voice cloning and most of the LoRA fine-tuning, before the reinforcement learning stage.
 
 The data side of the project is in two other repos: [voice cloning](https://github.com/zldyck34/Hindi-Voice-Cloning-System) and the [data pipeline](https://github.com/zldyck34/Dataset-Pipeline-Part-A).
 
