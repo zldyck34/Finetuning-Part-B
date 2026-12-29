@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+!.env.example
+*.safetensors
+*.wav
+*.jsonl
+.pytest_cache/
