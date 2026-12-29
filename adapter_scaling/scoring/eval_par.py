@@ -133,7 +133,7 @@ def main():
         say(f"paused eval_live.py (pid {pid})")
     say(f"eval_live's running pass (run_eval pids {live_child}) left to finish into {LIVE}")
 
-    sys.path.insert(0, str(HOME / "sarvam_v1/lora_finetuning/src"))
+    sys.path.insert(0, str(Path.home() / "sarvam_v1/lora_finetuning/src"))
     from sarvam_lora_sft.config import load_config
     from sarvam_lora_sft.evaluation import collect_secrets, eval_command, prepare_model_folder, run_evaluation, test_id_info
     config = load_config("configs/variants/v2_eval.yaml")
@@ -210,7 +210,7 @@ def main():
         return sum(1 for p, _, _ in workers.values() if p is not None)
 
     # restart: adopt the chunks an earlier coordinator already made (ids_NN.jsonl + worker dir)
-    prev_log = (SSD / f"eval_par_x{TAG}.log").read_text(encoding="utf-8")
+    prev_log = (EVAL_SSD / f"eval_par_x{TAG}.log").read_text(encoding="utf-8")
     for ids_file in sorted(parts.glob("ids_*.jsonl")):
         nn = ids_file.stem.split("_")[1]
         name = f"v2x{TAG}_w{nn}_{SHA}"
@@ -287,7 +287,7 @@ def main():
     say(f"final pass on the full test file (sha {SHA}): summary + anything missing")
     result = run_evaluation(config, checkpoint=str(CKPT), run_name=FINAL, secrets=secrets)
     say("final: " + json.dumps({k: str(v) for k, v in result.items() if k in ("consolidated_results", "exit_code", "log")}))
-    keep = HOME / "eval_runs" / FINAL
+    keep = Path.home() / "eval_runs" / FINAL
     keep.mkdir(parents=True, exist_ok=True)
     for f in ("consolidated_results.json", "per_record_results.jsonl"):
         if (final / f).is_file():

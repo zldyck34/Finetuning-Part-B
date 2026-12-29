@@ -101,8 +101,8 @@ def judge_worker():
 
 
 def failed_or_done(r):
-    lane_logs = " ".join((SSD / f"part_lane_{k}.log").read_text(errors="replace") for k in LANES
-                         if (SSD / f"part_lane_{k}.log").is_file())
+    lane_logs = " ".join((PART_ROUND_SSD / f"part_lane_{k}.log").read_text(errors="replace") for k in LANES
+                         if (PART_ROUND_SSD / f"part_lane_{k}.log").is_file())
     return gen_done(r) or f"FAILED {r}" in lane_logs
 
 
@@ -114,9 +114,9 @@ def main():
     else:
         say("no LLM keys available: intent judge deferred (run later with judge_intent_sweep.sh); all else runs")
         keys = ""
-    os.environ.update(HF_HOME=str(SSD / "eval_cache"), HF_HUB_OFFLINE="1", TMPDIR=str(SSD / "tmp"),
-                      PYTHONPYCACHEPREFIX=str(SSD / "pycache"), FAST_SUITE_FILE=str(S / "suite_val_full.jsonl"),
-                      TORCH_HOME=str(SSD / "torch"))
+    os.environ.update(HF_HOME=str(PART_ROUND_SSD / "eval_cache"), HF_HUB_OFFLINE="1", TMPDIR=str(PART_ROUND_SSD / "tmp"),
+                      PYTHONPYCACHEPREFIX=str(PART_ROUND_SSD / "pycache"), FAST_SUITE_FILE=str(S / "suite_val_full.jsonl"),
+                      TORCH_HOME=str(PART_ROUND_SSD / "torch"))
     say(f"LLM keys copied (in memory, {keys.count(',') + 1} keys); waiting for the official x0.65 eval to finish")
     while True:
         t = PAR_LOG.read_text(errors="replace")

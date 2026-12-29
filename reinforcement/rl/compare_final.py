@@ -170,7 +170,7 @@ def run(rl_path, v9_path, base_path, out_dir, label="rl", n_boot=2000) -> dict:
         comp["failures"] = {label: failure_counts(rl, ids), ref_name: failure_counts(ref, ids)}
         result["comparisons"][ref_name] = comp
     v2 = result["comparisons"]["v2_best"]["slices"]["overall"]["metrics"]
-    bad = [k for k in CONTRADICTION_KEYS if v9.get(k, {}).get("verdict") == "A worse"]
+    bad = [k for k in CONTRADICTION_KEYS if v2.get(k, {}).get("verdict") == "A worse"]
     result["contradicts_val"] = bad
     result["headline"] = (f"{label} is WORSE than v2_best beyond the 95% CI on: {', '.join(bad)}. "
                           "This contradicts the validation result; the user decides what to submit."
