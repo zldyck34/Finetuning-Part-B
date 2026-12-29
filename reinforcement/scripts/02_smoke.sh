@@ -12,7 +12,7 @@ fail() { mark FAIL "$1" "$2"; print_summary; exit 1; }
 if ! deadline_ok "$DEADLINE_SMOKE"; then mark INFO deadline "DEADLINE_SMOKE $DEADLINE_SMOKE has passed (running anyway: gate only)"; fi
 [ -f "$RL_ROOT/configs/venv.txt" ] || fail setup "run scripts/setup_env.sh first"
 [ -f "$RL_ROOT/data/rl_clips.jsonl" ] || fail prep "data/rl_clips.jsonl missing: run scripts/01_prep.sh"
-[ -f "$RL_SCRATCH/models/v9_best/start_weights.json" ] || fail prep "v9_best model folder missing: run scripts/01_prep.sh"
+[ -f "$RL_SCRATCH/models/v2_best/start_weights.json" ] || fail prep "v2_best model folder missing: run scripts/01_prep.sh"
 grep -q '"pass": true' "$RL_ROOT/tests/P1.json" 2>/dev/null || fail prep "P1 did not pass"
 repo_guard
 

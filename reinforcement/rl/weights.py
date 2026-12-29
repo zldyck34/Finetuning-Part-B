@@ -60,19 +60,19 @@ def discover() -> dict:
     env = read_env_run()
     found = dict(env_run={k: env.get(k) for k in ("SARVAM_CHECKPOINT", "SARVAM_CONFIG", "MIMI_CHECKPOINT",
                                                     "SARVAM_TOKENIZER", "PART_A_AUDIO_ROOT", "RUN_OUTPUT_DIR")},
-                 merged_v9best=[], dep040_adapters=[], fast_suite_files=[], count_negations=[],
+                 merged_v2best=[], dep040_adapters=[], fast_suite_files=[], count_negations=[],
                  base_checkpoints=[], venvs=[])
     for d, files in _walk([SSD, HOME]):
         sd = str(d)
         if DEP_RE.search(sd):
             if "model.safetensors" in files:
-                found["merged_v9best"].append(str(d / "model.safetensors"))
+                found["merged_v2best"].append(str(d / "model.safetensors"))
             for f in files:
                 if f.endswith(".safetensors") and ("adapter" in f or "lora" in f):
                     found["dep040_adapters"].append(str(d / f))
         for f in files:
             if f.endswith(".safetensors") and DEP_RE.search(f) and "adapter" not in f:
-                (found["merged_v9best"] if "lora" not in f else found["dep040_adapters"]).append(str(d / f))
+                (found["merged_v2best"] if "lora" not in f else found["dep040_adapters"]).append(str(d / f))
             if f == "count_negations.py":
                 found["count_negations"].append(str(d / f))
             if f in ("suite_v1.jsonl",) or (f.endswith(".jsonl") and "dep040" in f and "fast_suite" in sd):
@@ -80,7 +80,7 @@ def discover() -> dict:
         if d.name == "fast_suite":
             found["fast_suite_files"] += [str(d / f) for f in files if f.endswith((".jsonl", ".meta.json"))
                                           and ("dep04" in f or "suite_v1" in f or "v2x" in f)]
-    for k in ("merged_v9best", "dep040_adapters", "fast_suite_files", "count_negations"):
+    for k in ("merged_v2best", "dep040_adapters", "fast_suite_files", "count_negations"):
         found[k] = sorted(set(found[k]))
     ck = env.get("SARVAM_CHECKPOINT")
     if ck and Path(ck).is_file():
@@ -273,8 +273,8 @@ def resolve_inputs(disc: dict) -> dict:
     """Pick the v2_best source: env overrides (configs/rl.env) win, else a unique discovered candidate."""
     env = disc.get("env_run", {})
     pick = dict(
-        merged=os.environ.get("V9_BEST_WEIGHTS") or None,
-        adapter=os.environ.get("V9_BEST_ADAPTER") or None,
+        merged=os.environ.get("V2_BEST_WEIGHTS") or None,
+        adapter=os.environ.get("V2_BEST_ADAPTER") or None,
         base=os.environ.get("BASE_CHECKPOINT") or env.get("SARVAM_CHECKPOINT"),
         config=os.environ.get("BASE_CONFIG") or env.get("SARVAM_CONFIG"),
         mimi=os.environ.get("MIMI_CHECKPOINT") or env.get("MIMI_CHECKPOINT"),
@@ -282,12 +282,12 @@ def resolve_inputs(disc: dict) -> dict:
     )
     if not pick["merged"] and not pick["adapter"]:
         # the user named the v2_best repo (team2-2-59/sarvam_endterm_model) as the source of truth
-        from .v9hub import resolve
+        from .v2hub import resolve
         plan = resolve(disc)
         pick["hub_plan"] = plan
         pick[plan["kind"]] = plan["path"] or "HUB"
-    elif os.environ.get("V9_SOURCE", "").strip().lower() == "hub":
-        raise SystemExit("V9_SOURCE=hub but V9_BEST_WEIGHTS / V9_BEST_ADAPTER are also set: clear one of them")
+    elif os.environ.get("V2_SOURCE", "").strip().lower() == "hub":
+        raise SystemExit("V2_SOURCE=hub but V2_BEST_WEIGHTS / V2_BEST_ADAPTER are also set: clear one of them")
     for k in ("config", "mimi", "tokenizer") + (("base",) if pick["adapter"] and not pick["merged"] else ()):
         if not pick[k] or not Path(pick[k]).is_file():
             raise SystemExit(f"{k} file not found ({pick[k]!r}); set it in configs/rl.env")
@@ -310,7 +310,7 @@ def build(out_dir: Path) -> dict:
         source = dict(repo=plan["hub"]["repo"], revision=plan["hub"]["revision"], file=w["path"],
                       lfs_sha256=w["lfs_sha256"], note=plan["note"])
         if plan["path"] is None:
-            from .v9hub import fetch
+            from .v2hub import fetch
             pick[plan["kind"]] = str(fetch(plan))
             source["note"] = f"downloaded to {pick[plan['kind']]} (sha256 verified)"
         log(f"v2_best source: {source}")

@@ -92,7 +92,7 @@ def discover() -> dict:
                             "same_as_local_copy": (s == local_sha.get(name)) if s and name in local_sha else None}
     d["eval_venv"] = (LF / "evaluation/.venv/bin/python").is_file()
     d["eval_env_sh"] = (LF / "evaluation/env.sh").is_file()
-    d["v9_eval_yaml"] = str(LF / "configs/variants/v2_eval.yaml") if (LF / "configs/variants/v2_eval.yaml").is_file() else None
+    d["v2_eval_yaml"] = str(LF / "configs/variants/v2_eval.yaml") if (LF / "configs/variants/v2_eval.yaml").is_file() else None
     d["setup_sh"] = (LF / "setup.sh").is_file()
     d["uv"] = any(Path(p, "uv").is_file() for p in [HOME / ".local/bin", *os.environ.get("PATH", "").split(":")])
 
@@ -158,7 +158,7 @@ def main():
     if sys.argv[1:] != ["discover"]:
         raise SystemExit("usage: python -m rl.official_eval discover")
     d = discover()
-    print(f"pipeline {d['pipeline_root']} exists={d['exists']} eval_venv={d['eval_venv']} v2_eval.yaml={bool(d['v9_eval_yaml'])}")
+    print(f"pipeline {d['pipeline_root']} exists={d['exists']} eval_venv={d['eval_venv']} v2_eval.yaml={bool(d['v2_eval_yaml'])}")
     print(f"test ids: {d['test_ids']}")
     for k, v in d["files"].items():
         print(f"  {k}: sha {v['sha256']} same_as_local={v['same_as_local_copy']}")

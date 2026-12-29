@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run on the GPU node (inside ~/bin/gpu-attach): picks the Python env, adds missing light packages
 # to ~/rl_job/.pydeps (team venvs are NOT modified), verifies both HF tokens (usernames only) and
-# discovers the v9_best weights / base assets / val suite. Resumable; ends with == SUMMARY ==.
+# discovers the v2_best weights / base assets / val suite. Resumable; ends with == SUMMARY ==.
 #   cd ~/rl_job && bash scripts/setup_env.sh
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
@@ -32,7 +32,7 @@ print(s, torch.__version__)
 PY
 }
 best=""; best_score=0
-cands=("${VENV:-}" "$HOME/sarvam_v7/lora_finetuning/evaluation/.venv" "$HOME/venvs/sarvam-lora" "$HOME/sarvam_v7/lora_finetuning/.venv")
+cands=("${VENV:-}" "$HOME/sarvam_v1/lora_finetuning/evaluation/.venv" "$HOME/venvs/sarvam-lora" "$HOME/sarvam_v1/lora_finetuning/.venv")
 for v in "${cands[@]}"; do
   [ -n "$v" ] && [ -x "$v/bin/python" ] || continue
   if out="$(score_venv "$v")"; then
@@ -79,31 +79,31 @@ if [ -f "$HOME/.rl_secrets" ]; then
   fi
 fi
 
-# 5. discovery: v9_best, base assets, val suite, count_negations.py
+# 5. discovery: v2_best, base assets, val suite, count_negations.py
 "$PY" -m rl.weights discover > "$RL_ROOT/logs/discovered.txt" 2>&1 || true
 "$PY" - <<'PY'
 import json, os
 d = json.load(open(os.path.join(os.environ["RL_ROOT"], "configs/discovered.json")))
-for k in ("merged_v9best", "dep040_adapters", "base_checkpoints", "fast_suite_files", "count_negations"):
+for k in ("merged_v2best", "dep040_adapters", "base_checkpoints", "fast_suite_files", "count_negations"):
     print(f"  {k}: {d.get(k)}")
 print("  env_run:", json.dumps(d.get("env_run")))
 PY
-# 5a. the v9_best repo named by the user (read-only, HF_TOKEN_RESULTS, pinned commit): list + metadata
+# 5a. the v2_best repo named by the user (read-only, HF_TOKEN_RESULTS, pinned commit): list + metadata
 if [ -f "$HOME/.rl_secrets" ]; then
-  if "$PY" -m rl.v9hub inspect > "$RL_ROOT/logs/v9hub_inspect.txt" 2>&1; then
-    sed -n '1,80p' "$RL_ROOT/logs/v9hub_inspect.txt"
-    mark PASS v9_repo "$(head -n 1 "$RL_ROOT/logs/v9hub_inspect.txt" | cut -c1-120); $(grep -m1 '^weights:' "$RL_ROOT/logs/v9hub_inspect.txt" | cut -c1-200)"
+  if "$PY" -m rl.v2hub inspect > "$RL_ROOT/logs/v2hub_inspect.txt" 2>&1; then
+    sed -n '1,80p' "$RL_ROOT/logs/v2hub_inspect.txt"
+    mark PASS v2_repo "$(head -n 1 "$RL_ROOT/logs/v2hub_inspect.txt" | cut -c1-120); $(grep -m1 '^weights:' "$RL_ROOT/logs/v2hub_inspect.txt" | cut -c1-200)"
   else
-    sed 's/hf_[A-Za-z0-9]*/hf_***/g' "$RL_ROOT/logs/v9hub_inspect.txt" | tail -n 30
-    mark FAIL v9_repo "cannot use team2-2-59/sarvam_endterm_model as expected: see logs/v9hub_inspect.txt (ask the user)"
+    sed 's/hf_[A-Za-z0-9]*/hf_***/g' "$RL_ROOT/logs/v2hub_inspect.txt" | tail -n 30
+    mark FAIL v2_repo "cannot use team2-2-59/sarvam_endterm_model as expected: see logs/v2hub_inspect.txt (ask the user)"
   fi
 fi
-# 5b. pick: explicit V9_BEST_* paths > the repo (a local copy only if sha256-identical); scaling + sampling checks
-"$PY" - <<'PY' && mark PASS v9best_source "$(cat "$RL_ROOT/logs/v9best_pick.txt")" || mark FAIL v9best_source "$(tail -n 1 "$RL_ROOT/logs/v9best_pick.err" 2>/dev/null | cut -c1-300)"
+# 5b. pick: explicit V2_BEST_* paths > the repo (a local copy only if sha256-identical); scaling + sampling checks
+"$PY" - <<'PY' && mark PASS v2best_source "$(cat "$RL_ROOT/logs/v2best_pick.txt")" || mark FAIL v2best_source "$(tail -n 1 "$RL_ROOT/logs/v2best_pick.err" 2>/dev/null | cut -c1-300)"
 import json, os, sys
 from pathlib import Path
 R = os.environ["RL_ROOT"]
-err = open(os.path.join(R, "logs/v9best_pick.err"), "w")
+err = open(os.path.join(R, "logs/v2best_pick.err"), "w")
 try:
     from rl.weights import _scaling_for, resolve_inputs
     d = json.load(open(os.path.join(R, "configs/discovered.json")))
@@ -123,13 +123,13 @@ try:
             s += f"; repo sampling {k}={json.dumps(g)}"
     else:
         s = (f"merged={p['merged']}" if p["merged"] else f"adapter={p['adapter']} base={p['base']}") + " (from rl.env)"
-    open(os.path.join(R, "logs/v9best_pick.txt"), "w").write(s)
+    open(os.path.join(R, "logs/v2best_pick.txt"), "w").write(s)
     print(s)
 except SystemExit as e:
     print(e, file=err); print(e); sys.exit(1)
 PY
 
-# 5b. official eval pipeline (RL_FINAL_EVAL §3): read-only discovery of the v9xdep040ta060 launcher/settings
+# 5b. official eval pipeline (RL_FINAL_EVAL §3): read-only discovery of the v2xdep040ta060 launcher/settings
 if "$PY" -m rl.official_eval discover > "$RL_ROOT/logs/official_eval_discover.txt" 2>&1; then
   sed -n '1,60p' "$RL_ROOT/logs/official_eval_discover.txt"
   "$PY" - <<'PY' || true
@@ -140,7 +140,7 @@ S = Summary(os.path.join(os.environ["RL_ROOT"], "logs/setup_env_summary.json"))
 mark = S.add
 ti = d.get("test_ids", {})
 mark("PASS" if ti.get("ok") else "FAIL", "official_test_ids", f"{ti.get('count')} ids sha {ti.get('sha256')}")
-mark("INFO", "official_pipeline", f"venv={d['eval_venv']} yaml={bool(d['v9_eval_yaml'])} "
+mark("INFO", "official_pipeline", f"venv={d['eval_venv']} yaml={bool(d['v2_eval_yaml'])} "
      + " ".join(f"{k}={'same' if v['same_as_local_copy'] else 'DIFF' if v['same_as_local_copy'] is False else 'missing'}"
                 for k, v in d["files"].items()))
 mark("INFO", "dep040ta060_launchers", ", ".join(d["launchers_dep040ta060"]) or "none found")

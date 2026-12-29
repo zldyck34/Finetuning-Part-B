@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase A/B on the GPU node: tokens -> private results repo -> main manifest + Part A WAVs -> v9_best
+# Phase A/B on the GPU node: tokens -> private results repo -> main manifest + Part A WAVs -> v2_best
 # folder (merge if needed, sha256) -> mBERT links -> entities -> rl_clips.jsonl -> P1 -> uploads.
 # Resumable: re-run the same command; finished stages are skipped. Ends with == SUMMARY ==.
 #   cd ~/rl_job && bash scripts/01_prep.sh
@@ -8,7 +8,7 @@ set -euo pipefail
 start_log prep
 SUM="$(summary_file prep)"
 DATA_S="$RL_SCRATCH/data"
-MODEL_DIR="$RL_SCRATCH/models/v9_best"
+MODEL_DIR="$RL_SCRATCH/models/v2_best"
 in_roots "$DATA_S" "$MODEL_DIR" "$RL_SCRATCH/upload_start" "$RL_ROOT/data" "$RL_ROOT/tests" "$RL_ROOT/weights/start"
 mkdir -p "$DATA_S" "$RL_ROOT/data" "$RL_ROOT/tests" "$RL_ROOT/weights/start"
 if ! deadline_ok "$DEADLINE_PREP"; then mark FAIL deadline "DEADLINE_PREP $DEADLINE_PREP has passed"; print_summary; exit 1; fi
@@ -29,9 +29,9 @@ mark PASS suite "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); 
 ( "$PY" -m rl.prep audio --workers 16 > "$RL_ROOT/logs/prep_audio.log" 2>&1; echo $? > "$DATA_S/audio.rc" ) &
 AUDIO_PID=$!
 
-# 3. v9_best model folder (existing merged file, or base + dep040 adapter merged here)
+# 3. v2_best model folder (existing merged file, or base + dep040 adapter merged here)
 if [ ! -f "$MODEL_DIR/start_weights.json" ]; then
-  "$PY" -m rl.weights build "$MODEL_DIR" || fail v9_best "weights build failed (see log)"
+  "$PY" -m rl.weights build "$MODEL_DIR" || fail v2_best "weights build failed (see log)"
 fi
 SHA="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"])' "$MODEL_DIR/start_weights.json")"
 cp "$MODEL_DIR/start_weights.json" "$RL_ROOT/weights/start/start_weights.json"
@@ -40,14 +40,14 @@ if [ ! -f "$RL_ROOT/weights/start/model.safetensors" ]; then
   # RL_ROOT on the GPU node's SSD (/mnt/localssd/$USER/rl_job): a hard link, no extra space.
   # RL_ROOT in $HOME: a real copy (guarded: quota + at most 2 merged copies in $HOME).
   if ! ln "$MODEL_DIR/model.safetensors" "$RL_ROOT/weights/start/model.safetensors" 2>/dev/null; then
-    disk_guard "$RL_ROOT/weights/start" "$MODEL_DIR/model.safetensors" "v9_best start copy" --home-copy
+    disk_guard "$RL_ROOT/weights/start" "$MODEL_DIR/model.safetensors" "v2_best start copy" --home-copy
     cp "$MODEL_DIR/model.safetensors" "$RL_ROOT/weights/start/model.safetensors.partial" \
       && mv "$RL_ROOT/weights/start/model.safetensors.partial" "$RL_ROOT/weights/start/model.safetensors"
   fi
 fi
 cp "$MODEL_DIR/config.json" "$RL_ROOT/weights/start/config.json"
 mark INFO disk "$("$PY" -m rl.safety report)"
-mark PASS v9_best "sha256 $SHA ($(python3 -c 'import json,sys; r=json.load(open(sys.argv[1]))["recipe"]; s=r.get("source") or {}; print(r["kind"], "| scaling", r.get("scaling"), r.get("scaling_source", ""), "| from", s.get("repo", "rl.env path"), (s.get("revision") or "")[:8], s.get("note", ""))' "$MODEL_DIR/start_weights.json"))"
+mark PASS v2_best "sha256 $SHA ($(python3 -c 'import json,sys; r=json.load(open(sys.argv[1]))["recipe"]; s=r.get("source") or {}; print(r["kind"], "| scaling", r.get("scaling"), r.get("scaling_source", ""), "| from", s.get("repo", "rl.env path"), (s.get("revision") or "")[:8], s.get("note", ""))' "$MODEL_DIR/start_weights.json"))"
 
 # 4. wait for the audio, then mBERT links (GPU)
 wait "$AUDIO_PID" || true
@@ -79,7 +79,7 @@ except Exception as e:
     print("FAIL|no P1.json (" + str(e) + ")"); raise SystemExit
 m = d.get("p1b_metrics", {})
 print(("PASS" if d.get("pass") else "FAIL") + "|greedy mismatches %s/%s, sampled mismatches %s/%s, lag-check bad %s, "
-      "chrF %.2f first %.2fs end %.2fs, vs v9_best eval within noise: %s, gen %s" % (
+      "chrF %.2f first %.2fs end %.2fs, vs v2_best eval within noise: %s, gen %s" % (
       d["p1a_greedy"]["n_mismatch"], d["p1a_greedy"]["n"], d["p1b_sampling"]["n_mismatch"], d["p1b_sampling"]["n"],
       d["p1c_consistency"]["bad"], m.get("chrf", float("nan")), m.get("first_word_s", float("nan")),
       m.get("end_offset_s", float("nan")), d.get("p1b_within_noise"), d["p1b_sampling"]["gen_config"]))
@@ -90,7 +90,7 @@ mark "${P1%%|*}" P1 "${P1#*|}"
 
 # 7. uploads (background, token-scanned)
 "$PY" -m rl.report readme
-"$PY" -m rl.report status "A/B prep" "P1 ${P1%%|*}; v9_best sha256 ${SHA:0:12}"
+"$PY" -m rl.report status "A/B prep" "P1 ${P1%%|*}; v2_best sha256 ${SHA:0:12}"
 STAGE="$RL_SCRATCH/upload_start"
 mkdir -p "$STAGE"
 for f in model.safetensors config.json; do ln -f "$MODEL_DIR/$f" "$STAGE/$f" 2>/dev/null || cp -L "$MODEL_DIR/$f" "$STAGE/$f"; done

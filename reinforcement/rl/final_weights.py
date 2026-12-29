@@ -2,7 +2,7 @@
 
     python -m rl.final_weights --adapter RUN/ckpt_N/adapter.safetensors --scale S --temp-text T --name NAME
 
-W = W_v9best + S * (alpha/rank) * B @ A for every RL LoRA module (fp32 math, saved bf16), written to
+W = W_v2best + S * (alpha/rank) * B @ A for every RL LoRA module (fp32 math, saved bf16), written to
 $RL_SCRATCH/final/eval_models/NAME/model.safetensors (prepare_model_folder skips its own merge when this file
 exists) + $RL_SCRATCH/final/ckpts/NAME/{LM_GEN_OVERRIDE.json, RL_FROM.json} (the "checkpoint" handed to
 prepare_model_folder; LM_GEN_OVERRIDE carries the sampling settings). Verified: logits of the exported weights vs

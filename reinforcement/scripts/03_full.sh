@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ship 3: probe -> v9_best dev references -> LR sweep (3e-6, 1e-5; 25 updates each, same start and clip order)
+# Ship 3: probe -> v2_best dev references -> LR sweep (3e-6, 1e-5; 25 updates each, same start and clip order)
 # -> sweep pick -> main run (the winner continues; dev eval every 50 updates) until DEADLINE_MAIN.
 # Resumable: re-run the same command; finished stages are skipped, the main run resumes from its checkpoint.
 # Ends with == SUMMARY ==.
@@ -43,12 +43,12 @@ PROBE="$("$PY" -c 'import json; d=json.load(open("configs/probe_decisions.json")
 mark "${PROBE%%|*}" probe "${PROBE#*|}"
 upload_bg "$RL_ROOT/configs/probe_decisions.json" configs/probe_decisions.json "probe decisions"
 if [ "${PROBE%%|*}" != PASS ]; then
-  mark FAIL go "probe: no feasible weight set beats greedy, so RL has nothing to learn at these settings (SPEC 8); submit v9_best"
+  mark FAIL go "probe: no feasible weight set beats greedy, so RL has nothing to learn at these settings (SPEC 8); submit v2_best"
   print_summary; exit 2
 fi
 
-# 2. v9_best references on the val suite, at its deployment settings (no probe temp_text change)
-for spec in "v9_best:--no-probe-temp" "v9_best_mini:--no-probe-temp --n-speech 100 --no-utmos"; do
+# 2. v2_best references on the val suite, at its deployment settings (no probe temp_text change)
+for spec in "v2_best:--no-probe-temp" "v2_best_mini:--no-probe-temp --n-speech 100 --no-utmos"; do
   name="${spec%%:*}"; extra="${spec#*:}"
   if [ "$(dev_line "$name")" = missing ]; then
     say "dev eval $name"
@@ -72,11 +72,11 @@ for lr in 3e-6 1e-5; do
   mark INFO "sweep_$run" "$st"
   if [ -f "$RUNS/$run/ckpt_00025/adapter.safetensors" ] && [ "$(dev_line "${run}_u00025_mini")" = missing ]; then
     "$PY" -m rl.dev_eval --name "${run}_u00025_mini" --adapter "$RUNS/$run/ckpt_00025/adapter.safetensors" \
-      --n-speech 100 --no-utmos --run "$run" --update 25 --ref v9_best_mini > "$RL_ROOT/logs/dev_${run}_mini.log" 2>&1 || true
+      --n-speech 100 --no-utmos --run "$run" --update 25 --ref v2_best_mini > "$RL_ROOT/logs/dev_${run}_mini.log" 2>&1 || true
   fi
   mark INFO "dev_${run}_u25" "$(dev_line "${run}_u00025_mini")"
 done
-"$PY" -m rl.select sweep --runs lr3e-6,lr1e-5 --ref v9_best_mini --update 25 > "$RL_ROOT/logs/sweep_pick.log" 2>&1 || fail sweep_pick "see logs/sweep_pick.log"
+"$PY" -m rl.select sweep --runs lr3e-6,lr1e-5 --ref v2_best_mini --update 25 > "$RL_ROOT/logs/sweep_pick.log" 2>&1 || fail sweep_pick "see logs/sweep_pick.log"
 PICK="$(python3 -c 'import json; p=json.load(open("configs/sweep_pick.json"))["pick"]; print(p.get("run") or "new", p.get("lr", ""), p["rule"], "FLAGGED" if p.get("flagged") else "")')"
 mark INFO sweep_pick "$PICK"
 
@@ -91,7 +91,7 @@ else
   say "main run $MAIN (lr $LR_MAIN) until $DEADLINE_MAIN, log logs/train_main.log"
   set +e
   "$PY" -m rl.train --run "$MAIN" --lr "$LR_MAIN" --updates 100000 --resume --deadline "$DEADLINE_MAIN" \
-    --dev-every 50 --dev-ref v9_best >> "$RL_ROOT/logs/train_main.log" 2>&1
+    --dev-every 50 --dev-ref v2_best >> "$RL_ROOT/logs/train_main.log" 2>&1
   rc=$?
   set -e
   mark INFO main "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d)' "$RUNS/$MAIN/train_result.json" 2>/dev/null || echo "rc $rc, no result (logs/train_main.log)")"
@@ -99,7 +99,7 @@ fi
 echo "$MAIN" > "$RL_ROOT/configs/main_run.txt"
 
 # 5. checkpoint ranking on the val suite (selection rule + audio-timing agreement)
-"$PY" -m rl.select final --ref v9_best --stage checkpoints > "$RL_ROOT/logs/select_checkpoints.log" 2>&1 || true
+"$PY" -m rl.select final --ref v2_best --stage checkpoints > "$RL_ROOT/logs/select_checkpoints.log" 2>&1 || true
 mark INFO select_checkpoints "$(tail -n 13 "$RL_ROOT/logs/select_checkpoints.log" | head -n 1)"
 "$PY" -m rl.report status "Ship 3 main run" "main $MAIN"
 for f in rl_train_lr3e-6.jsonl rl_train_lr1e-5.jsonl "rl_train_$MAIN.jsonl" rl_dev.jsonl; do

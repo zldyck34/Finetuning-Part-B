@@ -151,9 +151,9 @@ def slices(a: dict, b: dict, ids: list) -> dict:
     return s
 
 
-def run(rl_path, v9_path, base_path, out_dir, label="rl", n_boot=2000) -> dict:
+def run(rl_path, v2_path, base_path, out_dir, label="rl", n_boot=2000) -> dict:
     rl = load(rl_path)
-    refs = {"v2_best": load(v9_path)}
+    refs = {"v2_best": load(v2_path)}
     if base_path and Path(base_path).is_file():
         refs["base"] = load(base_path)
     result = {"a": label, "rl_file": str(rl_path), "n_rl": len(rl), "comparisons": {}}
@@ -216,13 +216,13 @@ def main():
     ap = argparse.ArgumentParser()
     root = Path(__file__).resolve().parents[1]
     ap.add_argument("--rl", required=True)
-    ap.add_argument("--v9", default=str(root / "inputs/per_record_results_65_dep40.jsonl"))
+    ap.add_argument("--v2", default=str(root / "inputs/per_record_results_65_dep40.jsonl"))
     ap.add_argument("--base", default=str(root / "inputs/per_record_results_base.jsonl"))
     ap.add_argument("--out", default=str(root / "eval/test"))
     ap.add_argument("--label", default="rl")
     ap.add_argument("--n-boot", type=int, default=2000)
     a = ap.parse_args()
-    res = run(a.rl, a.v9, a.base, a.out, a.label, a.n_boot)
+    res = run(a.rl, a.v2, a.base, a.out, a.label, a.n_boot)
     print(res["headline"])
     for ref, comp in res["comparisons"].items():
         m = comp["slices"]["overall"]["metrics"]

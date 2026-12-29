@@ -1,6 +1,6 @@
 # RL stage (GRPO-style) for the streaming Hindi→English S2ST model
 
-**Start:** v2_best: base + 0.65·Δv9, with depth ×0.4 and audio temperature 0.6.
+**Start:** v2_best: base + 0.65·Δv2, with depth ×0.4 and audio temperature 0.6.
 - Eval tag `v2xdep040ta060`.
 - Weights: `team2-2-59/sarvam_endterm_model@319c5bd1:merged/model.safetensors`, sha256 `98ca69de…`.
 

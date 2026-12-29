@@ -116,7 +116,7 @@ def main(model_dir: str, out_json: str) -> int:
         per[c["cid"]]["chrf"] = sacrebleu.sentence_chrf(fs.norm(per[c["cid"]]["hyp"]), [fs.norm(c["ref"])], word_order=2).score
     mean = lambda k: float(np.mean([p[k] for p in per.values() if p.get(k) is not None]))  # noqa: E731
     res["p1b_metrics"] = {k: mean(k) for k in ("chrf", "first_word_s", "end_offset_s", "laal_s")}
-    ref_file = os.environ.get("V9_BEST_SUITE_RUN") or ""
+    ref_file = os.environ.get("V2_BEST_SUITE_RUN") or ""
     if not ref_file:
         disc = json.loads((ROOT / "configs/discovered.json").read_text()) if (ROOT / "configs/discovered.json").exists() else {}
         cands = [f for f in disc.get("fast_suite_files", []) if "dep04" in f and f.endswith(".jsonl") and "ta06" in f]
@@ -138,10 +138,10 @@ def main(model_dir: str, out_json: str) -> int:
             if a:
                 d, lo, hi = fs.paired_ci(a, b)
                 cmp[k] = dict(n=len(a), mean_diff=d, ci_lo=lo, ci_hi=hi, within_noise=lo <= 0 <= hi)
-        res["p1b_vs_v9best_eval"] = dict(file=ref_file, n=len(ids), cmp=cmp)
+        res["p1b_vs_v2best_eval"] = dict(file=ref_file, n=len(ids), cmp=cmp)
         res["p1b_within_noise"] = all(v["within_noise"] for v in cmp.values()) if cmp else None
     else:
-        res["p1b_vs_v9best_eval"] = "no v2xdep040ta060 fast_suite file found (set V9_BEST_SUITE_RUN in configs/rl.env)"
+        res["p1b_vs_v2best_eval"] = "no v2xdep040ta060 fast_suite file found (set V2_BEST_SUITE_RUN in configs/rl.env)"
         res["p1b_within_noise"] = None
     res["pass"] = bool(ok_all)
     write_json(out_json, res)

@@ -25,8 +25,8 @@ OUT = FINAL / "eval_runs"
 MODELS = FINAL / "eval_models"
 N = 6
 SHA = "2910825e"
-V9_CKPT = Path(f"/mnt/localssd/{os.environ['USER']}/lora_runs/sarvam_v1/v2_full/checkpoints/v2s1500_xdep040ta060")
-V9_OFFICIAL = Path(f"/mnt/localssd/{os.environ['USER']}/eval_runs/v2xdep040ta060_cal_{SHA}/per_record_results.jsonl")
+V2_CKPT = Path(f"/mnt/localssd/{os.environ['USER']}/lora_runs/sarvam_v1/v2_full/checkpoints/v2s1500_xdep040ta060")
+V2_OFFICIAL = Path(f"/mnt/localssd/{os.environ['USER']}/eval_runs/v2xdep040ta060_cal_{SHA}/per_record_results.jsonl")
 TEST = Path.home() / "sarvam_v1_data/splits/test.jsonl"
 
 
@@ -129,26 +129,26 @@ def cmd_smoke():
     ids6.write_text("\n".join(lines[:N]) + "\n", encoding="utf-8")       # shard k gets record k = its official 1st clip
     config, secrets, section = setup(ids6)
     from sarvam_lora_sft.evaluation import prepare_model_folder
-    v9dir = _inside(MODELS / V9_CKPT.name)
-    v9dir.mkdir(parents=True, exist_ok=True)
-    if not (v9dir / "model.safetensors").is_file():                     # a copy: the official folder is read-only
-        shutil.copy2(SCR / "models/v2_best/model.safetensors", v9dir / "model.safetensors.tmp")
-        os.replace(v9dir / "model.safetensors.tmp", v9dir / "model.safetensors")
-    v9folder, _ = prepare_model_folder(config, str(V9_CKPT))
+    v2dir = _inside(MODELS / V2_CKPT.name)
+    v2dir.mkdir(parents=True, exist_ok=True)
+    if not (v2dir / "model.safetensors").is_file():                     # a copy: the official folder is read-only
+        shutil.copy2(SCR / "models/v2_best/model.safetensors", v2dir / "model.safetensors.tmp")
+        os.replace(v2dir / "model.safetensors.tmp", v2dir / "model.safetensors")
+    v2folder, _ = prepare_model_folder(config, str(V2_CKPT))
     res = {}
-    raw = stage_a(config, secrets, section, Path(v9folder), "smoke_v9_raw")
+    raw = stage_a(config, secrets, section, Path(v2folder), "smoke_v2_raw")
     got = {}
     for k in range(N):
         got.update(_texts(raw / "shards" / str(k) / "per_record_results.jsonl"))
-    off = _texts(V9_OFFICIAL)
+    off = _texts(V2_OFFICIAL)
     cmp_ = []
     for rid, fields in got.items():
         o = off.get(rid, {})
         keys = [k for k in fields if k in o]
         cmp_.append(dict(id=rid, keys=keys, same=bool(keys) and all(fields[k] == o[k] for k in keys)))
-    v9_ok = len(cmp_) == N and all(c["same"] for c in cmp_)
+    v2_ok = len(cmp_) == N and all(c["same"] for c in cmp_)
     res["v2_best"] = dict(n=len(cmp_), identical=sum(c["same"] for c in cmp_), detail=cmp_)
-    print(f"{'PASS' if v9_ok else 'FAIL'}: smoke_v2_best | {res['v2_best']['identical']}/{len(cmp_)} clips reproduce the "
+    print(f"{'PASS' if v2_ok else 'FAIL'}: smoke_v2_best | {res['v2_best']['identical']}/{len(cmp_)} clips reproduce the "
           f"official v2xdep040ta060 text (first clip of each shard, same seed)", flush=True)
     folder, fw = rl_folder(config)
     raw = stage_a(config, secrets, section, folder, "smoke_rl_raw")
@@ -159,7 +159,7 @@ def cmd_smoke():
           f"({fw['sha256'][:12]})", flush=True)
     (_inside(RL_ROOT / "eval/smoke.json")).parent.mkdir(parents=True, exist_ok=True)
     (RL_ROOT / "eval/smoke.json").write_text(json.dumps(res, indent=2))
-    return 0 if (v9_ok and rl_ok) else 1
+    return 0 if (v2_ok and rl_ok) else 1
 
 
 def cmd_full():
