@@ -1,6 +1,6 @@
 # RL stage for the streaming Hindi→English S2ST model (Hibiki-Zero 3B, v2_best start)
 
-GRPO-style RL with a rank-16 LoRA on the temporal transformer. The method, seeds, configs and reproducibility notes are in `TRAINING_RL.md`; the full specification is in `docs/`.
+GRPO-style RL with a rank-16 LoRA on the temporal transformer. The method, seeds, configs and reproducibility notes are in `TRAINING_RL.md`. Comments that say "SPEC" refer to a planning document that is not in this repo.
 
 ## Layout
 
@@ -25,7 +25,7 @@ GRPO-style RL with a rank-16 LoRA on the temporal transformer. The method, seeds
   4. `03_full.sh`
   5. `04_final_weights.sh`
   6. `05_final_eval.sh`
-- `vendor/`: copies of the team's `fast_suite.py`, `silence_v9.py`, `build_align_map.py` and `tag_entities.py`.
+- `vendor/`: copies of the team's `fast_suite.py`, `silence_v2.py`, `build_align_map.py` and `tag_entities.py`.
 - `tests/`: CPU tests. Run them with `python -m pytest tests`.
 - `configs/rl.env`: all settings. It holds no secrets: tokens go in `~/.rl_secrets` on the cluster.
 

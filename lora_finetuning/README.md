@@ -1,125 +1,144 @@
-# Sarvam Hibiki-Zero LoRA fine-tuning
+# LoRA fine-tuning
 
-> **Bundle v7 (research-backed settings).** Use `configs/sarvam_lora_v1.yaml`
-> (normal Kyutai loss) for run 1, and `configs/sarvam_lora_v1_critical.yaml`
-> (custom loss) only if there is time for run 2. Every setting is justified in
-> `V1_DECISIONS.md` (kept next to the bundle). Changes from v3:
->
-> - Loss = Kyutai's: semantic codebook ×100 (others ×1, normalized), PAD **and**
->   EPAD at 0.5, text + audio 1:1. A test checks it equals moshi-finetune's formula.
-> - LoRA rank 64; 16 pairs per step (micro-batch × accumulation); 1 epoch.
-> - Kyutai's exact schedule: `OneCycleLR(pct_start=0.05)`; AdamW betas (0.9, 0.95)
->   (OneCycle also cycles beta1 0.95→0.85→0.95, as in Kyutai's training);
->   weight decay 0.1; grad clip 1.0.
-> - Augmentation gain range widened to −24..+6 dB.
-> - New commands: `lr-sweep`, `check-markers`; `train` accepts
->   `--micro-batch`, `--grad-accum`, `--learning-rate`, `--output-dir`.
-> - Still on hold: the team's own validation split (item 17) and the causal
->   filter / English-shift question (item 15).
->
-> **v1 data: team split + causal plan (replaces select-pairs / repair / causal filter).**
-> English targets are the head-trimmed WAVs from `samplergugu/sarvam-checkpoint-ft-pairs`
-> padded with `en_causal_plan.jsonl` (`causal_offset.apply_plan`, before Mimi). Text
-> targets are the original `en_text.split()` tokens timed from the plan's `words_out`
-> (`causal_offset.token_spans`; first.start / last.end; unmatched tokens interpolated)
-> and placed with `frame_placement.py` (`collision_policy: frame_placement`). Only plan
-> rows with `status == "ok"` are kept. The plan's numbers are never changed
-> (lookahead 1, margin 0.24, max-pause 5, max-tail 6). Hindi EOS (2048) at the real end
-> of the Hindi; text EOS right after the padded English; 2-frame tail.
->
-> ```sh
-> # split manifests: team2-2-59/sarvam_endterm_model@1ad85592 (splits/train.jsonl, splits/val.jsonl)
-> uv run sarvam-lora-build-pairs --split-manifest splits/train.jsonl --plan en_causal_plan.jsonl \
->   --split-name train --output "$HOME/sarvam_v1_data/train_pairs.jsonl"
-> uv run sarvam-lora-build-pairs --split-manifest splits/val.jsonl --plan en_causal_plan.jsonl \
->   --split-name val --output "$HOME/sarvam_v1_data/val_pairs.jsonl"
-> # audio: Hindi from team2-2-59/sarvam-midterm-dataset@d2d8f9e, English from
-> # samplergugu/sarvam-checkpoint-ft-pairs@d51f339 (tokens asked at a hidden prompt)
-> uv run sarvam-lora-stage-audio --manifest "$HOME/sarvam_v1_data/train_pairs.jsonl" \
->   --part-a-root "$PART_A_AUDIO_ROOT" --part-b-root "$TRAIN_AUDIO_ROOT" --report train_audio_report.json
-> # overfit ~20 clips first (spec step 6), then decode them like the server
-> uv run --env-file .env sarvam-lora prepare-tokens --config $C --limit 20
-> uv run --env-file .env sarvam-lora train --config $C --limit 20 --max-steps 300 --output-dir "$RUN_OUTPUT_DIR/overfit20"
-> uv run --env-file .env sarvam-lora overfit-check --config $C --pairs 20 \
->   --checkpoint "$RUN_OUTPUT_DIR/overfit20/checkpoints/latest.txt"
-> ```
->
-> `overfit-check` passes when every clip emits the text EOS and no first word comes more
-> than 0.4 s before the plan's first-word time. `prepare-tokens` skips (does not crash on)
-> a pair whose words cannot be placed, records it in `<cache_dir>/skipped_pairs.json`,
-> and training leaves it out (listed in `run_metadata.json`).
->
-> **v7 order of work on the GPU node (inside tmux):**
->
-> ```sh
-> C=configs/sarvam_lora_v1.yaml
-> # 1. Smoke test on ~10 pairs (include one ~60 s clip) with W&B offline
-> uv run --env-file .env sarvam-lora validate --config $C
-> uv run --env-file .env sarvam-lora prepare-tokens --config $C --limit 10
-> uv run --env-file .env sarvam-lora check-markers --config $C --limit 10
-> uv run --env-file .env sarvam-lora train --config $C --limit 10 --max-steps 10 --micro-batch 1 --grad-accum 16 --output-dir "$RUN_OUTPUT_DIR/smoke_mb1"
-> uv run --env-file .env sarvam-lora train --config $C --limit 10 --max-steps 10 --micro-batch 4 --grad-accum 4 --output-dir "$RUN_OUTPUT_DIR/smoke_mb4"
-> uv run --env-file .env sarvam-lora train --config $C --limit 10 --max-steps 10 --micro-batch 8 --grad-accum 2 --output-dir "$RUN_OUTPUT_DIR/smoke_mb8"
-> #    -> pick the fastest micro-batch under ~60 GB (logs/train.jsonl: step_total, peak_allocated)
-> # 2. Full data: select pairs, stage audio, prepare all tokens
-> uv run --env-file .env sarvam-lora prepare-tokens --config $C
-> #    -> set training.max_steps = ceil(train_pairs / 16)
-> # 3. Learning-rate test (150 steps each), then put the winner in the config
-> uv run --env-file .env sarvam-lora lr-sweep --config $C --values 2e-6 1e-5 3e-5 --steps 150
-> # 4. Run 1
-> uv run --env-file .env sarvam-lora train --config $C
-> # 5. Merge the best checkpoint into one model file for the server
-> #    (checkpoints/best_validation.json names the best step)
-> uv run --env-file .env sarvam-lora export-merged --config $C \
->   --checkpoint "$RUN_OUTPUT_DIR/v7/checkpoints/step_XXXXXXXX" \
->   --out "$RUN_OUTPUT_DIR/v7/merged/model.safetensors"
-> ```
->
-> **Evaluation (team s2st_eval pipeline, `evaluation/`, unchanged).** One-time:
-> `cd evaluation && bash setup.sh` on the login node. Then on the GPU node in tmux:
->
-> ```sh
-> # run 1; after the epoch: base AND best scored on the same test IDs, then the
-> # adapter, logs, pair manifests and both eval results are pushed to the Hub
-> # (asks for the HF token + LLM key first, hidden, kept in memory only)
-> uv run --env-file .env sarvam-lora train --config $C --evaluate-after --push-to-hub
-> # or later, by hand: before/after on the same test IDs
-> uv run --env-file .env sarvam-lora evaluate --config $C --checkpoint both
-> ```
->
-> **Test IDs.** `evaluation.test_ids` (`$EVAL_TEST_IDS` = `splits/test_real.jsonl`)
-> fixes which Part A records are scored (`run_eval.py --test-ids`, first `n_records`
-> in file order). Before training and again inside run_eval.py the IDs are checked
-> against the train and validation pair manifests; any overlap aborts. Scoring is
-> Hindi audio only through the same streaming path as the server (input EOS at the
-> real end of the audio); the causal plan, `words_out` and English audio are never
-> used at eval time. Run names end with the test-ID hash, and
-> `$EVAL_OUT_ROOT/before_after_<hash>.json` holds both `consolidated_results`, the
-> ID list, hash and count. Use the test split only for final numbers; lr-sweep and
-> checkpoint choice use the validation split.
->
-> **Hub push (`--push-to-hub`, private repo only).** `hub.repo_id`
-> (`team2-2-59/sarvam_endterm_model`) pushes the best-validation checkpoint (the one
-> the after-training eval scores; final step if no validation or if validation never
-> beat step 0, recorded in `adapter_config.json` `checkpoint_selection`) under
-> `lora_adapters/sarvam_lora_v1/step_XXXXXXXX/`: `adapter.safetensors`,
-> `adapter_config.json`, `README.md`, and `training_artifacts/` with
-> `training_run.jsonl` (production log), `train.jsonl` (append-only history),
-> `run_metadata.json` (asset + pair audio hashes, environment, trainable inventory),
-> `training_summary.json` (pair coverage), `training_pairs.jsonl` (+ part A
-> reference and summary), `validation_pairs.jsonl`, `validation.jsonl`; with
-> `--evaluate-after` also `evaluation/before_after_<hash>.json` and both results
-> tarballs. No WAVs, optimizer state or secrets are uploaded.
->
-> Results: `$EVAL_OUT_ROOT/<run-name>/` and `$EVAL_OUT_ROOT/<run-name>_results.tar.gz`
-> (per_record_results.jsonl, consolidated_results.json, traces/, audio_out/, asr/,
-> vad/, l3_scores/); log with the consolidated table in `$EVAL_OUT_ROOT/logs/`.
-> The evaluator gets a model folder whose `config.json` points at our weights
-> (otherwise run_eval.py would download Kyutai's original Hibiki-Zero).
-> `evaluation/run_on_gpu_node.sh` runs it standalone without srun/sbatch
-> (the original `run_interactive.sh`/`submit.sh`/`job.slurm` are kept but must not
-> be used on this cluster).
+Trains a LoRA adapter (small add-on weights, rank 64) on Hibiki-Zero 3B, a model that listens to Hindi and speaks English. The final run used `configs/v2_full.yaml`.
 
+| Step | Command | Code in `src/sarvam_lora_sft/` |
+|---|---|---|
+| Build the pair list | `sarvam-lora-build-pairs` | `../data_preparation/causal_pairs.py` |
+| Download the audio | `sarvam-lora-stage-audio` | `stage_audio.py` |
+| Check config and data | `sarvam-lora validate` | `config.py`, `manifest.py` |
+| Turn audio and text into tokens | `sarvam-lora prepare-tokens` | `token_cache.py`, `text_alignment.py`, `stream_builder.py` |
+| Train | `sarvam-lora train` | `trainer.py`, `losses.py`, `critical_tokens.py`, `modeling.py` |
+| Merge into one model file | `sarvam-lora export-merged` | `export.py` |
+| Score it | `sarvam-lora evaluate` | `evaluation.py`, then `../evaluation/` |
+
+Run the tests on any computer, without a GPU or the model, with `uv run pytest`.
+
+The rest of this file is the team's own working notes from the competition. They mention files that were never part of the submission: `V1_DECISIONS.md`, `LOSS_SPEC.md`, `RUNBOOK.md`, `GPU_QUICKSTART.md` and a cluster cheat sheet. "v7" there means the first run (v1).
+
+## Team notes: settings and order of work
+
+**Bundle v7 (research-backed settings).** Use `configs/sarvam_lora_v1.yaml`
+(normal Kyutai loss) for run 1, and `configs/sarvam_lora_v1_critical.yaml`
+(custom loss) only if there is time for run 2. Every setting is justified in
+`V1_DECISIONS.md` (kept next to the bundle). Changes from v3:
+
+- Loss = Kyutai's: semantic codebook ×100 (others ×1, normalized), PAD **and**
+  EPAD at 0.5, text + audio 1:1. A test checks it equals moshi-finetune's formula.
+- LoRA rank 64; 16 pairs per step (micro-batch × accumulation); 1 epoch.
+- Kyutai's exact schedule: `OneCycleLR(pct_start=0.05)`; AdamW betas (0.9, 0.95)
+  (OneCycle also cycles beta1 0.95→0.85→0.95, as in Kyutai's training);
+  weight decay 0.1; grad clip 1.0.
+- Augmentation gain range widened to −24..+6 dB.
+- New commands: `lr-sweep`, `check-markers`; `train` accepts
+  `--micro-batch`, `--grad-accum`, `--learning-rate`, `--output-dir`.
+- Still on hold: the team's own validation split (item 17) and the causal
+  filter / English-shift question (item 15).
+
+**v1 data: team split + causal plan (replaces select-pairs / repair / causal filter).**
+English targets are the head-trimmed WAVs from `samplergugu/sarvam-checkpoint-ft-pairs`
+padded with `en_causal_plan.jsonl` (`causal_offset.apply_plan`, before Mimi). Text
+targets are the original `en_text.split()` tokens timed from the plan's `words_out`
+(`causal_offset.token_spans`; first.start / last.end; unmatched tokens interpolated)
+and placed with `frame_placement.py` (`collision_policy: frame_placement`). Only plan
+rows with `status == "ok"` are kept. The plan's numbers are never changed
+(lookahead 1, margin 0.24, max-pause 5, max-tail 6). Hindi EOS (2048) at the real end
+of the Hindi; text EOS right after the padded English; 2-frame tail.
+
+```sh
+# split manifests: team2-2-59/sarvam_endterm_model@1ad85592 (splits/train.jsonl, splits/val.jsonl)
+uv run sarvam-lora-build-pairs --split-manifest splits/train.jsonl --plan en_causal_plan.jsonl \
+  --split-name train --output "$HOME/sarvam_v1_data/train_pairs.jsonl"
+uv run sarvam-lora-build-pairs --split-manifest splits/val.jsonl --plan en_causal_plan.jsonl \
+  --split-name val --output "$HOME/sarvam_v1_data/val_pairs.jsonl"
+# audio: Hindi from team2-2-59/sarvam-midterm-dataset@d2d8f9e, English from
+# samplergugu/sarvam-checkpoint-ft-pairs@d51f339 (tokens asked at a hidden prompt)
+uv run sarvam-lora-stage-audio --manifest "$HOME/sarvam_v1_data/train_pairs.jsonl" \
+  --part-a-root "$PART_A_AUDIO_ROOT" --part-b-root "$TRAIN_AUDIO_ROOT" --report train_audio_report.json
+# overfit ~20 clips first (spec step 6), then decode them like the server
+uv run --env-file .env sarvam-lora prepare-tokens --config $C --limit 20
+uv run --env-file .env sarvam-lora train --config $C --limit 20 --max-steps 300 --output-dir "$RUN_OUTPUT_DIR/overfit20"
+uv run --env-file .env sarvam-lora overfit-check --config $C --pairs 20 \
+  --checkpoint "$RUN_OUTPUT_DIR/overfit20/checkpoints/latest.txt"
+```
+
+`overfit-check` passes when every clip emits the text EOS and no first word comes more
+than 0.4 s before the plan's first-word time. `prepare-tokens` skips (does not crash on)
+a pair whose words cannot be placed, records it in `<cache_dir>/skipped_pairs.json`,
+and training leaves it out (listed in `run_metadata.json`).
+
+**v7 order of work on the GPU node (inside tmux):**
+
+```sh
+C=configs/sarvam_lora_v1.yaml
+# 1. Smoke test on ~10 pairs (include one ~60 s clip) with W&B offline
+uv run --env-file .env sarvam-lora validate --config $C
+uv run --env-file .env sarvam-lora prepare-tokens --config $C --limit 10
+uv run --env-file .env sarvam-lora check-markers --config $C --limit 10
+uv run --env-file .env sarvam-lora train --config $C --limit 10 --max-steps 10 --micro-batch 1 --grad-accum 16 --output-dir "$RUN_OUTPUT_DIR/smoke_mb1"
+uv run --env-file .env sarvam-lora train --config $C --limit 10 --max-steps 10 --micro-batch 4 --grad-accum 4 --output-dir "$RUN_OUTPUT_DIR/smoke_mb4"
+uv run --env-file .env sarvam-lora train --config $C --limit 10 --max-steps 10 --micro-batch 8 --grad-accum 2 --output-dir "$RUN_OUTPUT_DIR/smoke_mb8"
+#    -> pick the fastest micro-batch under ~60 GB (logs/train.jsonl: step_total, peak_allocated)
+# 2. Full data: select pairs, stage audio, prepare all tokens
+uv run --env-file .env sarvam-lora prepare-tokens --config $C
+#    -> set training.max_steps = ceil(train_pairs / 16)
+# 3. Learning-rate test (150 steps each), then put the winner in the config
+uv run --env-file .env sarvam-lora lr-sweep --config $C --values 2e-6 1e-5 3e-5 --steps 150
+# 4. Run 1
+uv run --env-file .env sarvam-lora train --config $C
+# 5. Merge the best checkpoint into one model file for the server
+#    (checkpoints/best_validation.json names the best step)
+uv run --env-file .env sarvam-lora export-merged --config $C \
+  --checkpoint "$RUN_OUTPUT_DIR/v7/checkpoints/step_XXXXXXXX" \
+  --out "$RUN_OUTPUT_DIR/v7/merged/model.safetensors"
+```
+
+**Evaluation (team s2st_eval pipeline, `evaluation/`, unchanged).** One-time:
+`cd evaluation && bash setup.sh` on the login node. Then on the GPU node in tmux:
+
+```sh
+# run 1; after the epoch: base AND best scored on the same test IDs, then the
+# adapter, logs, pair manifests and both eval results are pushed to the Hub
+# (asks for the HF token + LLM key first, hidden, kept in memory only)
+uv run --env-file .env sarvam-lora train --config $C --evaluate-after --push-to-hub
+# or later, by hand: before/after on the same test IDs
+uv run --env-file .env sarvam-lora evaluate --config $C --checkpoint both
+```
+
+**Test IDs.** `evaluation.test_ids` (`$EVAL_TEST_IDS` = `splits/test_real.jsonl`)
+fixes which Part A records are scored (`run_eval.py --test-ids`, first `n_records`
+in file order). Before training and again inside run_eval.py the IDs are checked
+against the train and validation pair manifests; any overlap aborts. Scoring is
+Hindi audio only through the same streaming path as the server (input EOS at the
+real end of the audio); the causal plan, `words_out` and English audio are never
+used at eval time. Run names end with the test-ID hash, and
+`$EVAL_OUT_ROOT/before_after_<hash>.json` holds both `consolidated_results`, the
+ID list, hash and count. Use the test split only for final numbers; lr-sweep and
+checkpoint choice use the validation split.
+
+**Hub push (`--push-to-hub`, private repo only).** `hub.repo_id`
+(`team2-2-59/sarvam_endterm_model`) pushes the best-validation checkpoint (the one
+the after-training eval scores; final step if no validation or if validation never
+beat step 0, recorded in `adapter_config.json` `checkpoint_selection`) under
+`lora_adapters/sarvam_lora_v1/step_XXXXXXXX/`: `adapter.safetensors`,
+`adapter_config.json`, `README.md`, and `training_artifacts/` with
+`training_run.jsonl` (production log), `train.jsonl` (append-only history),
+`run_metadata.json` (asset + pair audio hashes, environment, trainable inventory),
+`training_summary.json` (pair coverage), `training_pairs.jsonl` (+ part A
+reference and summary), `validation_pairs.jsonl`, `validation.jsonl`; with
+`--evaluate-after` also `evaluation/before_after_<hash>.json` and both results
+tarballs. No WAVs, optimizer state or secrets are uploaded.
+
+Results: `$EVAL_OUT_ROOT/<run-name>/` and `$EVAL_OUT_ROOT/<run-name>_results.tar.gz`
+(per_record_results.jsonl, consolidated_results.json, traces/, audio_out/, asr/,
+vad/, l3_scores/); log with the consolidated table in `$EVAL_OUT_ROOT/logs/`.
+The evaluator gets a model folder whose `config.json` points at our weights
+(otherwise run_eval.py would download Kyutai's original Hibiki-Zero).
+`evaluation/run_on_gpu_node.sh` runs it standalone without srun/sbatch
+(the original `run_interactive.sh`/`submit.sh`/`job.slurm` are kept but must not
+be used on this cluster).
+
+## Team notes: package details
 
 This is a standalone, installable package ported from the tested training
 implementation in `2259_Sarvam/code/training/`. It runs local manifest

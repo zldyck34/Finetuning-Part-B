@@ -1,6 +1,6 @@
 """v2 silence plan for the English target (pure functions, no I/O).
 
-What it fixes (measured on v1's en_causal_plan.jsonl, see V9_PLAN.md):
+What it fixes (measured on v1's en_causal_plan.jsonl):
   * deadlines: an English word may start only after the LAST Hindi word its content links to
     (word aligner) has ended, + ``lookahead`` more Hindi words + ``margin`` seconds. Only CONTENT
     words set deadlines; function words ("the", "of", ...) inherit, because their links are

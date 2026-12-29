@@ -1,14 +1,12 @@
-# LoRA scaling bundle (v2 adapter -> x0.65 -> dep040 @ temp 0.6)
+# Adapter strength and audio temperature
 
-1_lora_scaling/       uniform scale: make_scaled_adapter.py (lora_B x s), run_scale_lane.sh (generate on val),
-                      score_scale_sweep.sh + judge_intent_sweep.* (metrics + LLM intent judge), plot_scale_curve.py,
-                      round2/3_launch.sh, eval_scaled*.sh (official test eval of x0.65)
-2_per_module_scaling/ adapter_anatomy.py (per-module |dW|/|W|), part_round.* / run_part_lane.sh (text/dep/top variants),
-                      judge_parts.sh, score_partial.sh, fs_compare_partial.py, start_part_round4.sh
-3_audio_temperature/  temp_test/lane/score.sh (x0.65 @ 0.6/0.7), combo_prep/lane.sh (dep040 @ 0.6, LM_GEN_OVERRIDE.json),
-                      audio_fix.sh + utmos_fix.sh (Whisper/UTMOS scoring), eval_combo*.sh (official test eval)
-common_eval/          fast_suite.py (validation generator, --temp-audio flag), eval_par.* (parallel scoring),
-                      eval_shards_only.sh, rebuild_calibrated.py, evaluation.py (applies LM_GEN_OVERRIDE.json)
+After fine-tuning, these experiments asked how strongly to apply the LoRA adapter. The answer: 0.65 overall and 0.4 for the audio layers (called `dep040` in the scripts), with audio temperature 0.6.
 
-Scripts expect the repo layout ~/sarvam_v1/lora_finetuning/{cluster,src} and /mnt/localssd/$USER. No secrets inside:
-tokens/keys are asked at hidden prompts.
+| Folder | Question | Start with |
+|---|---|---|
+| `global_strength/` | One strength for the whole adapter | `make_scaled_adapter.py`, `run_scale_lane.sh`, `plot_scale_curve.py` |
+| `strength_per_layer_group/` | A different strength for text and audio layers | `adapter_anatomy.py`, `part_round.py` |
+| `audio_temperature/` | How random the generated voice should be | `temp_test.sh`, `combo_prep.sh`, `eval_combo.sh` |
+| `scoring/` | Shared code that generates speech and scores it | `fast_suite.py`, `eval_par.py`, `evaluation.py` |
+
+These scripts are a record of what the team ran on its GPU cluster. They expect all of these files together in `~/sarvam_v7/lora_finetuning/cluster/`, and they call a few helpers that were not in the submission (`export_for_suite.py`, `asr_mx.py`, `dns_dirs.py`, `fs_run.sh`), so they will not run from this repo as it is. Keys are asked for at hidden prompts; none are stored here.
