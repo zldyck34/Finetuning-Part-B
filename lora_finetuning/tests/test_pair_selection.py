@@ -130,7 +130,7 @@ def test_pair_selection_is_seeded_and_writes_reproducible_provenance(tmp_path):
     first_output = tmp_path / "first" / "pairs.jsonl"
     second_output = tmp_path / "second" / "pairs.jsonl"
     first_summary = select(inputs, first_output)
-    second_summary = select(inputs, second_output)
+    select(inputs, second_output)
     first_reference = first_output.with_name(
         f"{first_output.stem}.part_a_reference.jsonl"
     )

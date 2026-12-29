@@ -1,5 +1,4 @@
 """L-tests for probe decisions (SPEC 8) and selection (SPEC 11 + safety item 4) on synthetic data."""
-import copy
 
 import numpy as np
 import pytest
@@ -8,7 +7,6 @@ pytest.importorskip("sacrebleu")
 pytest.importorskip("scipy")
 
 from rl import probe, select  # noqa: E402
-from rl.rewards import score_rollout  # noqa: E402
 from test_rewards_p4 import clip as make_clip, words  # noqa: E402
 
 

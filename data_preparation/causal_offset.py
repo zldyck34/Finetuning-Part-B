@@ -70,7 +70,7 @@ PART_A_MANIFEST = "manifest.jsonl"
 PAIRS_REPO = "samplergugu/sarvam-checkpoint-ft-pairs"
 
 
-# ---------------------------------------------------------------- MFA text normalisation
+# MFA text normalisation
 # Copied from mfa_align_kaggle.ipynb cell 5 so each en_text token maps to the MFA words it produced.
 def _n(x, **kw):
     from num2words import num2words
@@ -116,7 +116,7 @@ def normalize(text):
     return " ".join(w.strip("'") for w in t.split() if w.strip("'"))
 
 
-# ---------------------------------------------------------------- core
+# core
 def token_starts(en_text: str, mfa_words: list[dict], norm=normalize) -> list[float | None]:
     """Start time (s, trimmed-audio clock) of each whitespace token of en_text.
 
@@ -189,7 +189,7 @@ def clip_offset(en_text, mfa_words, arrivals, hi_ends, lookahead, margin, norm=n
     }
 
 
-# ---------------------------------------------------------------- mode "splice": minimal causal pauses
+# mode "splice": minimal causal pauses
 def token_spans(en_text, mfa_words, norm=normalize):
     """(first_mfa_idx, last_mfa_idx) per en_text token, None when unmatched."""
     toks = en_text.split()
@@ -302,7 +302,7 @@ def shift_words(words, plan):
     return out
 
 
-# ---------------------------------------------------------------- IO
+# IO
 def jsonl(path):
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -405,7 +405,7 @@ def summarize(rows, lookahead, margin):
     print(f"  kept hours (English out): {sum(r['duration_out_s'] for r in ok) / 3600:.1f}")
 
 
-# ---------------------------------------------------------------- self-test
+# self-test
 def selftest():
     simple = lambda t: re.sub(r"[^a-z' ]+", " ", t.lower()).strip()
     hi_ends = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0]                       # 6 Hindi words

@@ -98,7 +98,7 @@ def test_id_info(config: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-# --------------------------------------------------------------------------- secrets
+# secrets
 def collect_secrets(
     *,
     environ: Mapping[str, str] | None = None,
@@ -248,7 +248,7 @@ def check_ready(config: Mapping[str, Any]) -> None:
     test_id_info(config)  # raises on a missing file or any train/validation overlap
 
 
-# --------------------------------------------------------------------------- checkpoint
+# checkpoint
 def resolve_checkpoint_choice(config: Mapping[str, Any], choice: str) -> Path | None:
     """None means the unchanged base model."""
     if choice == "base":
@@ -378,7 +378,7 @@ def _free_gpu() -> None:
         pass
 
 
-# --------------------------------------------------------------------------- run
+# run
 def eval_command(config: Mapping[str, Any], model_folder: Path, run_name: str) -> list[str]:
     section = evaluation_section(config)
     eval_dir = Path(section.get("eval_dir") or "evaluation").expanduser().resolve()

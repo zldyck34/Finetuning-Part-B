@@ -20,7 +20,6 @@ External dependencies (set via env vars):
 """
 import os
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path

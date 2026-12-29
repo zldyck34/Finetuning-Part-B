@@ -18,7 +18,7 @@ times on the Hindi clip clock; both streams start at t = 0.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Sequence
 
 FRAME_S = 0.08

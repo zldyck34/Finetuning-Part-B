@@ -89,7 +89,7 @@ class RecordingGenerator:
             cfg["temp_text"] = 0.0
         return cls(info, lm, mimi, tok, batch, cfg, capture_logprobs)
 
-    # ---------------------------------------------------------------- hooks (no RNG use)
+    # hooks (no RNG use)
     def _on_text(self, text_token):
         if self._rec is not None:
             self._rec["text"][:, self._rec["k"]] = text_token
@@ -114,7 +114,7 @@ class RecordingGenerator:
             return logits
         lm.forward_depformer = wrapped
 
-    # ---------------------------------------------------------------- generation
+    # generation
     def run(self, wavs, seed, keep_audio=False):
         torch, B = self.torch, self.B
         from moshi.utils.compile import no_cuda_graph

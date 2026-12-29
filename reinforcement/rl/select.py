@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 
 from .common import ROOT, log, write_json
 from .timing import agreement, preference_key

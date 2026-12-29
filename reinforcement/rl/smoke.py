@@ -16,7 +16,6 @@ Each test writes <out-dir>/<name>.json and prints PASS:/FAIL: lines.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import time

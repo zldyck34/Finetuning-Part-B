@@ -2228,7 +2228,6 @@ def prepare_tokens(
     if not pairs:
         raise ValueError("Training-pair manifest contains no usable pairs")
     train_pairs, validation_pairs = _split_validation(config, pairs, limited=limit is not None)
-    validation_ids = {pair.pair_id for pair in validation_pairs}
     known_ids = {pair.pair_id for pair in pairs}
     pairs = [*pairs, *(pair for pair in validation_pairs if pair.pair_id not in known_ids)]
     device = resolve_device(str(config["model"].get("device", "auto")))

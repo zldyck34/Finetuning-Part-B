@@ -70,7 +70,7 @@ __all__ = [
     "augmentation_rng",
     "augment_config_sha256",
     "AudioTransforms",
-    # Silence v9
+    # Silence plans
     "SILENCE_POLICIES",
     "SilencePolicy",
     "build_plan",

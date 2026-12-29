@@ -39,7 +39,7 @@ def token(name: str) -> str:
     return value
 
 
-# ------------------------------------------------------------------ guarded Hub access (SPEC safety item 1)
+# guarded Hub access (SPEC safety item 1)
 WRITE_REPO = "team2-2-59/sarvam_endterm_model"              # the ONLY repo this code may write to (hard-coded)
 READ_REPO = "team2-2-59/sarvam-midterm-dataset"     # read-only: downloads at the pinned revision only
 V2_REPO = "team2-2-59/sarvam_endterm_model"   # v2_best: read-only with HF_TOKEN_RESULTS, pinned commit

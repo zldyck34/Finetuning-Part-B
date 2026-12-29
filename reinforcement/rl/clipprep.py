@@ -27,7 +27,7 @@ def hi_norm(w: str) -> str:
     return _HI_PUNCT.sub("", w or "")
 
 
-# ----------------------------------------------------------------------------- pause units
+# pause units
 def _split_long(idx: list[int], words: Sequence[str]) -> list[list[int]]:
     if len(idx) <= MAX_UNIT_WORDS:
         return [idx]
@@ -77,7 +77,7 @@ def checkpoints(hi_words: Sequence[dict], units: list[list[int]]) -> list[float]
     return [float(hi_words[u[-1]]["end"]) + CHECKPOINT_LAG_S for u in units]
 
 
-# ----------------------------------------------------------------------------- Hindi negation
+# Hindi negation
 HI_NEG = {"नहीं", "नही", "नहिं", "न", "ना", "मत", "नो"}
 _TAG_NA_PREV = {"है", "हैं", "हो", "था", "थी", "थे", "करो", "चलो", "देखो", "सुनो", "बताओ", "आओ", "जाओ"}
 
@@ -111,7 +111,7 @@ def unit_negations(hi_words: Sequence[dict], units: list[list[int]]) -> list[int
     return [sum(flags[i] for i in u) for u in units]
 
 
-# ----------------------------------------------------------------------------- deadlines
+# deadlines
 def deadlines(tokens: Sequence[str], links: Sequence[Sequence[int]], hi_words: Sequence[dict]) -> list[float]:
     """silence_v2.deadlines(lookahead=1, margin 0.25 s): earliest start of each en_text token."""
     from silence_v2 import deadlines as v2_deadlines   # vendor/ on sys.path
@@ -121,7 +121,7 @@ def deadlines(tokens: Sequence[str], links: Sequence[Sequence[int]], hi_words: S
     return v2_deadlines(tokens, links, hi_ends, DEADLINE_LOOKAHEAD, DEADLINE_MARGIN_S)
 
 
-# ----------------------------------------------------------------------------- entities
+# entities
 _NUMWORD = re.compile(r"^[\d][\d,]*(\.\d+)?[kK]?$")
 
 
@@ -181,7 +181,7 @@ def hyp_entity_values(hyp_words: Sequence[str]) -> tuple[set[str], set[str]]:
     return set(norm(text).split()), set(number_values(text, convert_small=True))
 
 
-# ----------------------------------------------------------------------------- noise shift
+# noise shift
 def shift_clip(clip: dict, prepend_s: float) -> dict:
     """Copy of a prepped clip with every Hindi-clock time shifted by the noise prepend."""
     if not prepend_s:

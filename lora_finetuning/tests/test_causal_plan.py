@@ -18,7 +18,7 @@ from sarvam_lora_sft.stage_audio import stage_selected_audio
 from sarvam_lora_sft.text_alignment import TextAlignmentConfig, align_sentencepiece_words
 
 
-# ------------------------------------------------------------------ token timings
+# token timings
 def test_tokens_keep_original_text_and_take_words_out_times():
     words_out = [
         {"word": "pay", "start": 1.0, "end": 1.2},
@@ -41,7 +41,7 @@ def test_unmatched_token_is_interpolated_between_neighbours():
     assert none is None and reason == "no_token_matched"
 
 
-# ------------------------------------------------------------------ pair builder
+# pair builder
 def _write_jsonl(path: Path, rows):
     path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
 
@@ -95,7 +95,7 @@ def test_builder_refuses_a_plan_made_with_other_settings(tmp_path):
         )
 
 
-# ------------------------------------------------------------------ apply_plan before Mimi
+# apply_plan before Mimi
 def test_target_waveform_is_padded_by_the_plan(tmp_path):
     wav = tmp_path / "en.wav"
     y = (0.3 * np.sin(np.arange(24000) / 10)).astype(np.float32)
@@ -127,7 +127,7 @@ def test_shifted_word_times_follow_the_same_plan():
     assert shifted[1]["start"] == pytest.approx(0.6 + 0.4)
 
 
-# ------------------------------------------------------------------ frame_placement text placement
+# frame_placement text placement
 @dataclass
 class _Piece:
     id: int
@@ -192,7 +192,7 @@ def test_frame_placement_rounds_half_frames_like_python_round():
     assert round(0.44 / 0.08) == 6 and int(0.44 * 12.5) == 5
 
 
-# ------------------------------------------------------------------ stage audio from row repos
+# stage audio from row repos
 def test_stage_audio_downloads_from_the_repos_named_in_rows(tmp_path):
     manifest = tmp_path / "pairs.jsonl"
     _write_jsonl(manifest, [{
@@ -241,7 +241,6 @@ def _plan_fixture(tmp_path, count=1):
 
 
 def test_prepare_encodes_the_padded_english_and_trains(tmp_path, monkeypatch):
-    from sarvam_lora_sft import token_cache
     from sarvam_lora_sft.trainer import prepare_tokens, train
 
     config, loaded, mimi = _plan_fixture(tmp_path)
@@ -274,7 +273,7 @@ def test_unplaceable_pair_is_skipped_and_left_out_of_training(tmp_path, monkeypa
     skipped = json.loads(Path(result["skipped_pairs_file"]).read_text())
     assert list(skipped) == ["pair-2"]
     monkeypatch.setattr(trainer, "_save", lambda *a, **k: None)
-    out = trainer.train(config, loaded=loaded, max_steps=1)
+    trainer.train(config, loaded=loaded, max_steps=1)
     metadata = json.loads((tmp_path / "run" / "run_metadata.json").read_text())
     assert metadata["skipped_pairs"]["train"] == ["pair-2"]
     steps = [json.loads(l) for l in (tmp_path / "run" / "logs" / "train.jsonl").read_text().splitlines()]

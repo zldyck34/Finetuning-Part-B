@@ -110,7 +110,7 @@ def test_head_budget_fills_start_before_holds_and_stays_causal():
     assert r["plan"]["insertions"]                                     # the rest went to the comma
 
 
-# ---- v2 data-prep tweaks (2026-12-01) ----
+# v2 data-prep tweaks (2026-12-01)
 from data_preparation.silence_v2 import merge_punct_tokens  # noqa: E402
 
 

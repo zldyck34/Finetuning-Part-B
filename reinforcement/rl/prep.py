@@ -44,7 +44,7 @@ def load_main() -> dict:
     return {r["id"]: r for r in read_jsonl(main_manifest_path())}
 
 
-# ----------------------------------------------------------------------------- manifest
+# manifest
 def cmd_manifest() -> None:
     out = main_manifest_path()
     if out.exists() and sum(1 for _ in open(out, encoding="utf-8")) == EXPECTED_MAIN_ROWS:
@@ -74,7 +74,7 @@ def cmd_manifest() -> None:
     raise SystemExit(f"no manifest with {EXPECTED_MAIN_ROWS} rows and hi_words found among {cands}")
 
 
-# ----------------------------------------------------------------------------- suite
+# suite
 def _suite_candidates() -> list[Path]:
     user = os.environ.get("USER", "user")
     return [Path(os.environ["SUITE_FILE"]).expanduser()] if os.environ.get("SUITE_FILE") else [
@@ -146,7 +146,7 @@ def cmd_suite() -> None:
     log(f"suite: {meta}")
 
 
-# ----------------------------------------------------------------------------- audio
+# audio
 def needed_audio(main: dict) -> list[str]:
     ids = [r["id"] for r in read_jsonl(RL_MANIFEST)]
     if (DATA / "suite_v1.jsonl").exists():
@@ -209,7 +209,7 @@ def cmd_audio(workers: int = 16) -> None:
     log(f"Part A audio complete: {have} files")
 
 
-# ----------------------------------------------------------------------------- alignment input
+# alignment input
 def all_prep_rows(main: dict) -> list[dict]:
     """(id, en_text) of every clip that needs links: the 8k RL prompts + the suite speech clips."""
     rows = [dict(id=r["id"], en_text=r["part_b"]["en_text"], role="rl") for r in read_jsonl(RL_MANIFEST)]
@@ -228,7 +228,7 @@ def cmd_align_input() -> None:
     log(f"align input: {len(rows)} rows -> {out}")
 
 
-# ----------------------------------------------------------------------------- entities
+# entities
 def cmd_entities() -> None:
     out = DATA / "entities_extra.json"
     if out.exists():
@@ -267,7 +267,7 @@ def cmd_entities() -> None:
     log(f"entities: tagged {len(rows)} clips, {len(pairs)} with entities")
 
 
-# ----------------------------------------------------------------------------- clips
+# clips
 def _terciles(values):
     v = sorted(values)
     return v[len(v) // 3], v[2 * len(v) // 3]
@@ -335,7 +335,7 @@ def cmd_clips(links_path: str) -> None:
     log("prep report: " + json.dumps(report))
 
 
-# ----------------------------------------------------------------------------- noise
+# noise
 def cmd_noise_index() -> None:
     nd = os.environ.get("NOISE_DIR", "").strip()
     frac = float(os.environ.get("NOISE_PREPEND_FRAC", "0.25"))

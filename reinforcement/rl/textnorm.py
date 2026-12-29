@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-# ---- copied from evaluation/run_eval.py (number canonicaliser) ----
+# copied from evaluation/run_eval.py (number canonicaliser)
 _ONES = {w: i for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen "
     "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
@@ -150,7 +150,7 @@ def canonicalize_numbers(text, convert_small=True):
             continue
         out.append(t); i += 1
     return "".join(out)
-# ---- end of copy ----
+# end of copy
 
 
 _KEEP_DECIMAL = re.compile(r"(?<=\d)\.(?=\d)")

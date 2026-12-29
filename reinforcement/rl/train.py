@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import random
 import sys
@@ -84,7 +83,7 @@ class Trainer:
         self.trips = 0
         self.dev = next(self.lm.parameters()).device
 
-    # ------------------------------------------------------------------ state
+    # state
     def save(self, tag: str | None = None) -> Path:
         from . import policy
         from .safety import disk_guard
@@ -120,7 +119,7 @@ class Trainer:
         p = self.run_dir / "latest.json"
         return self.run_dir / json.loads(p.read_text())["ckpt"] if p.is_file() else None
 
-    # ------------------------------------------------------------------ one update
+    # one update
     def _lr(self) -> float:
         return self.base_lr * self.lr_factor * min(1.0, (self.update + 1) / WARMUP)
 
@@ -273,7 +272,7 @@ class Trainer:
         )
         return m, prompts
 
-    # ------------------------------------------------------------------ abort rules (SPEC 10)
+    # abort rules (SPEC 10)
     def check_abort(self, m: dict, passes: int = 1) -> str | None:
         p, r = m.get("policy"), m.get("rollout")
         if not p:
@@ -329,7 +328,6 @@ def run_dev(tr: Trainer, a) -> str | None:
 
 
 def last_good_dev(tr: Trainer, a) -> Path | None:
-    from . import dev_eval
     p = ROOT / "logs" / "rl_dev.jsonl"
     if not p.is_file():
         return None

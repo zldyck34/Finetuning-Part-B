@@ -24,16 +24,14 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
-import math
 import os
 import sys
 import time
 from collections import defaultdict
-from pathlib import Path
 
 import numpy as np
 
-from .common import ROOT, log, read_jsonl, scratch, write_json, write_jsonl
+from .common import ROOT, log, scratch, write_json, write_jsonl
 
 TARGET_SHARES = dict(R1=0.35, R2=0.25, R3=0.20, R4=0.15, R5=0.05)
 GRID = dict(R1=(0.5, 1.0, 1.5), R2=(0.5, 1.0, 2.0), R3=(0.25, 0.5, 1.0), R4=(0.25, 0.5, 1.0), R5=(0.15, 0.3, 0.6))

@@ -86,7 +86,7 @@ def prepare_write(path) -> Path:
     return p
 
 
-# ------------------------------------------------------------------ disk
+# disk
 def _quota_free_bytes(path: Path) -> int | None:
     """Free bytes under the user's quota on PATH's filesystem, if `quota` reports one (1 K blocks)."""
     if not shutil.which("quota"):

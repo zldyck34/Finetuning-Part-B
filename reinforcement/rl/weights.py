@@ -92,7 +92,7 @@ def discover() -> dict:
     return found
 
 
-# ----------------------------------------------------------------------------- merge
+# merge
 def _yaml_lora_scaling(path: Path):
     """lora.scaling from a team yaml (v2_eval.yaml is what the official export used for the dep040 adapter)."""
     if not path.is_file():

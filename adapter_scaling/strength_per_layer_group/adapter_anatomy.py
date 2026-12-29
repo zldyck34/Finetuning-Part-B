@@ -6,7 +6,6 @@ import re
 import sys
 from collections import defaultdict
 
-import torch
 from safetensors import safe_open
 
 ad_path, base_dir = sys.argv[1], sys.argv[2]

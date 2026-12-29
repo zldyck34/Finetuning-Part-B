@@ -1,6 +1,5 @@
 """v8 content-only KL to the base model (losses.content_kl_divergence + trainer wiring)."""
 from dataclasses import dataclass
-import math
 
 import pytest
 import torch

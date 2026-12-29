@@ -76,8 +76,6 @@ def overfit_check(
     load_adapter_state_dict(loaded.lm, load_file(str(root / "adapter.safetensors"), device=str(device)))
     # LoRA weights train in float32; decode like the server (all bf16, as the
     # merged checkpoint will be), else float32 LoRA meets bf16 activations.
-    import torch
-
     loaded.lm.to(torch.bfloat16)
     loaded.lm.eval()
     mimi = loaded.mimi

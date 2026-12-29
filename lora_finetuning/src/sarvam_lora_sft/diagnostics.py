@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import json
 import math
 import statistics
@@ -16,7 +15,7 @@ from . import token_cache
 from .config import apply_cli_overrides
 
 
-# --------------------------------------------------------------------------- LR sweep
+# LR sweep
 def choose_learning_rate(
     results: Sequence[Mapping[str, Any]], *, tolerance: float = 0.01
 ) -> dict[str, Any]:
@@ -129,7 +128,7 @@ def _read_validation(output_dir: Path, outcome: Mapping[str, Any]) -> list[dict[
     return [row for row in rows if run_id is None or row.get("run_id") == run_id]
 
 
-# --------------------------------------------------------------------------- marker check
+# marker check
 def check_markers(
     config: Mapping[str, Any],
     *,

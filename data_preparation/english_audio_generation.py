@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import math
 import os
-import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,7 +23,7 @@ from sarvamai import SarvamAI
 from sarvamai.play import save
 from tqdm.auto import tqdm
 
-# ─── Configuration (Problem Statement Constraints) ─────────────────────────
+# Configuration (Problem Statement Constraints)
 TTS_MODEL = "bulbul:v3"
 TTS_SPEAKER = "shubh"
 TTS_LANGUAGE = "en-IN"

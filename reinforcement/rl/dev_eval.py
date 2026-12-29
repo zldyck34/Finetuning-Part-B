@@ -94,7 +94,7 @@ def evaluate(info, lm, mimi, tok, gen_config: dict, B: int, *, n_speech: int | N
     noise = [c for c in clips if c["kind"] == "noise_only"] if not n_speech else []
     todo = speech + noise
     gen = RecordingGenerator(info, lm, mimi, tok, B, gen_config, persistent=False)
-    rows, utm = [], []
+    rows = []
     t0 = time.time()
     for b in range(0, len(todo), B):
         grp = todo[b:b + B]

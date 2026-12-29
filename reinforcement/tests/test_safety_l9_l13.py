@@ -13,7 +13,7 @@ CODE = [p for p in ROOT.rglob("*") if p.is_file() and p.suffix in (".py", ".sh")
         and "__pycache__" not in p.parts and p.parent.name != "tests"]
 
 
-# ---------------------------------------------------------------- L9 Hub
+# L9 Hub
 class FakeHfApi:
     calls = []
 
@@ -100,7 +100,7 @@ def test_l9_code_has_no_delete_calls_and_one_hub_entry_point():
     assert [d for d in direct if not d.startswith("vendor")] == [], direct
 
 
-# ---------------------------------------------------------------- L10 write roots
+# L10 write roots
 def test_l10_write_roots(tmp_path, monkeypatch):
     from rl import safety
     root, scratch, outside = tmp_path / "rl_job", tmp_path / "ssd", tmp_path / "team"
@@ -203,7 +203,7 @@ def test_l10_discovery_skips_own_folders(tmp_path, monkeypatch):
     assert str(team / "ckpt") in seen and not any(s.startswith(str(own)) for s in seen)
 
 
-# ---------------------------------------------------------------- L11 disk guard
+# L11 disk guard
 def test_l11_disk_guard(tmp_path, monkeypatch):
     from rl import safety
     home = tmp_path / "home"
@@ -234,7 +234,7 @@ def test_l11_disk_guard_wired_before_weight_writes():
     assert w.index("disk_guard(") < w.index("save_file(sd")
 
 
-# ---------------------------------------------------------------- L12 audio vs text timing
+# L12 audio vs text timing
 def test_l12_audio_offsets():
     from rl.timing import audio_offsets
     rms = [(k, 0.0) for k in range(5)] + [(k, 0.05) for k in range(5, 40)] + [(k, 0.0) for k in range(40, 60)]
@@ -263,7 +263,7 @@ def test_l12_fast_suite_records_rms_per_frame():
     assert "rms[i].append((k," in t and "SPEECH_RMS = " in t or "SPEECH_RMS =" in t
 
 
-# ---------------------------------------------------------------- L13 provenance
+# L13 provenance
 def test_l13_provenance(monkeypatch, tmp_path):
     from rl import provenance
     monkeypatch.setenv("SEED", "20261204")

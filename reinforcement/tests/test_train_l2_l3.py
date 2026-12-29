@@ -19,7 +19,7 @@ def fake_reward(vals: dict, guards=0.0):
     return dict(terms=t, guards=guards, metrics={})
 
 
-# ----------------------------------------------------------------------------- L2
+# L2
 def test_group_baseline_batch_std_and_floor():
     g1 = [fake_reward({"R4": [(math.inf, v)]}) for v in (0.2, 0.4, 0.6, 0.8)]
     g2 = [fake_reward({"R4": [(math.inf, v)]}) for v in (0.5, 0.5, 0.5, 0.5)]
@@ -67,7 +67,7 @@ def test_credit_assignment_by_sampling_step():
     assert step_time(0, delays) == pytest.approx(2 * 0.08 + 0.0248)
 
 
-# ----------------------------------------------------------------------------- L3
+# L3
 def test_clip_and_dual_clip():
     lp_old = torch.zeros(6)
     lp_new = torch.log(torch.tensor([0.5, 1.0, 1.5, 0.5, 1.0, 5.0]))
@@ -107,7 +107,7 @@ def test_loss_fixed_C_weights_and_ratio_one():
     assert l2.item() == pytest.approx(-(B * S) / C_FIXED)
 
 
-# ----------------------------------------------------------------------------- policy on a tiny LM
+# policy on a tiny LM
 def test_lora_attach_zero_start_off_switch_and_roundtrip(tmp_path):
     pytest.importorskip("moshi.models.lm")
     from test_parity_tiny import tiny_lm

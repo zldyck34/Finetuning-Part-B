@@ -18,8 +18,8 @@ from typing import Any, Iterable, Mapping
 from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download, snapshot_download
 
 from .env import Tokens
-from .mfa import MfaError, MfaRunner
-from .normalize import normalize_text, word_list
+from .mfa import MfaRunner
+from .normalize import normalize_text
 
 
 def _default_work_dir() -> Path:
@@ -102,9 +102,7 @@ class Pipeline:
         self.audio_api = _api(tokens.audio)
         self.text_api = _api(tokens.text)
 
-    # ------------------------------------------------------------------
     # preparation and validation
-    # ------------------------------------------------------------------
     def prepare(self) -> Dataset:
         cfg = self.config
         who = self.text_api.whoami()
@@ -237,9 +235,7 @@ class Pipeline:
             raise ValueError(f"Unknown requested parts: {unknown}; available={data.all_parts}")
         return tuple(part for part in data.all_parts if part in wanted)
 
-    # ------------------------------------------------------------------
     # Hub helpers
-    # ------------------------------------------------------------------
     def remote_files(self) -> set[str]:
         return set(
             self.audio_api.list_repo_files(
@@ -275,9 +271,7 @@ class Pipeline:
         self.commit([CommitOperationAdd(path_in_repo, str(local_path))], message)
         print(f"uploaded {path_in_repo}")
 
-    # ------------------------------------------------------------------
     # dictionary and alignment
-    # ------------------------------------------------------------------
     def _dict_ok(self, path: Path, vocab: set[str]) -> bool:
         if not path.is_file():
             return False
@@ -556,9 +550,7 @@ class Pipeline:
         print(f"[{part}] {dict(stats)} | words_match {matches}/{len(rows)}")
         return rows, stats
 
-    # ------------------------------------------------------------------
     # entry point
-    # ------------------------------------------------------------------
     def run(self) -> dict[str, Any]:
         cfg = self.config
         data = self.prepare()
